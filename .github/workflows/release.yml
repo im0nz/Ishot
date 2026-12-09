@@ -15,11 +15,11 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Build clean extension ZIP
+      - name: Build clean store-ready extension ZIP
         run: |
-          mkdir -p dist/iShot
-          cp -r manifest.json background.js _locales icons popup content editor utils dist/iShot/
-          cd dist && zip -r "../iShot-${GITHUB_REF_NAME}-by-iMonZ.zip" iShot
+          mkdir -p dist
+          cp -r manifest.json background.js README.md README.fa.md _locales icons popup content editor utils dist/
+          cd dist && zip -r "../iShot-${GITHUB_REF_NAME}-by-iMonZ.zip" .
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2

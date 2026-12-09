@@ -1,5 +1,7 @@
 // iShot Background Service Worker (Manifest V3) — by iMonZ
-importScripts("utils/i18n.js", "utils/storage.js");
+if (typeof importScripts === "function") {
+  importScripts("utils/i18n.js", "utils/storage.js");
+}
 
 const CTX_IDS = {
   PARENT: "ishot-parent",
@@ -200,11 +202,16 @@ function isRestrictedUrl(url) {
   return (
     url.startsWith("chrome://") ||
     url.startsWith("chrome-extension://") ||
+    url.startsWith("moz-extension://") ||
     url.startsWith("edge://") ||
+    url.startsWith("opera://") ||
+    url.startsWith("brave://") ||
     url.startsWith("about:") ||
     url.startsWith("view-source:") ||
     url.startsWith("https://chrome.google.com/webstore") ||
-    url.startsWith("https://chromewebstore.google.com")
+    url.startsWith("https://chromewebstore.google.com") ||
+    url.startsWith("https://addons.mozilla.org") ||
+    url.startsWith("https://microsoftedge.microsoft.com/addons")
   );
 }
 

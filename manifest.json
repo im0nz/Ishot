@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "__MSG_extName__",
   "short_name": "iShot",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "__MSG_extDescription__",
   "default_locale": "en",
   "author": "iMonZ",
@@ -23,7 +23,12 @@
     }
   },
   "background": {
-    "service_worker": "background.js"
+    "service_worker": "background.js",
+    "scripts": [
+      "utils/i18n.js",
+      "utils/storage.js",
+      "background.js"
+    ]
   },
   "permissions": [
     "activeTab",
@@ -56,6 +61,12 @@
         "mac": "Alt+V"
       },
       "description": "Capture Visible Area"
+    }
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "ishot@imonz.ir",
+      "strict_min_version": "109.0"
     }
   }
 }
