@@ -1,0 +1,27 @@
+name: Package iShot Extension
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build clean extension ZIP
+        run: |
+          mkdir -p dist/iShot
+          cp -r manifest.json background.js _locales icons popup content editor utils dist/iShot/
+          cd dist && zip -r "../iShot-${GITHUB_REF_NAME}-by-iMonZ.zip" iShot
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: iShot-${{ github.ref_name }}-by-iMonZ.zip

@@ -1,596 +1,547 @@
-// iShot Studio Editor, Full-Page Stitcher, Batch Tabs & Offline History
-// Author: imonz | https://imonz.ir
-
+// iShot Studio Editor & High-Quality Export Engine — by iMonZ
 let currentLang = "en";
 let baseImage = null;
-let currentTitle = "iShot Capture";
+let currentSourceLabel = "";
 let currentUrl = "";
-let frameEnabled = false;
+let multiPages = null;
+let activeRecordId = null;
 
 let activeTool = "rect";
-let strokeColor = "#ef4444";
+let strokeColor = "#EF4444";
 let strokeSize = 4;
+let frameEnabled = false;
+
+let annotations = [];
+let redoStack = [];
 let stepCounter = 1;
 
-let annotations = []; // Array of drawable objects
-let redoStack = [];
 let isDrawing = false;
-let currentDraft = null;
+let draftShape = null;
 
-// Batch tabs support
-let batchItems = [];
-let activeBatchIndex = 0;
-
-const canvas = document.getElementById("mainCanvas");
+const canvas = document.getElementById("editor-canvas");
 const ctx = canvas.getContext("2d");
 
-function applyLanguage(lang) {
-  currentLang = lang;
-  const dict = ISHOT_I18N[lang] || ISHOT_I18N.en;
+document.addEventListener("DOMContentLoaded", async () => {
+  currentLang = await getSavedLanguage();
+  applyEditorLanguage(currentLang);
+
+  document.getElementById("lang-toggle").addEventListener("click", async () => {
+    currentLang = currentLang === "en" ? "fa" : "en";
+    await setSavedLanguage(currentLang);
+    applyEditorLanguage(currentLang);
+    updateHeaderBadges();
+    await renderHistorySidebar();
+  });
+
+  // Guide Modal
+  const guideModal = document.getElementById("editor-guide-modal");
+  document.getElementById("editor-guide-btn").addEventListener("click", () => {
+    guideModal.hidden = false;
+  });
+  document.getElementById("ed-guide-close-x").addEventListener("click", () => {
+    guideModal.hidden = true;
+  });
+  document.getElementById("ed-guide-done-btn").addEventListener("click", () => {
+    guideModal.hidden = true;
+  });
+  guideModal.addEventListener("click", (e) => {
+    if (e.target === guideModal) guideModal.hidden = true;
+  });
+
+  document.querySelectorAll(".tool-btn[data-tool]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".tool-btn[data-tool]").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      activeTool = btn.dataset.tool;
+    });
+  });
+
+  document.getElementById("stroke-color").addEventListener("input", (e) => {
+    strokeColor = e.target.value;
+  });
+
+  document.getElementById("stroke-size").addEventListener("input", (e) => {
+    strokeSize = parseInt(e.target.value, 10) || 4;
+  });
+
+  document.getElementById("btn-undo").addEventListener("click", () => {
+    if (annotations.length > 0) {
+      redoStack.push(annotations.pop());
+      if (stepCounter > 1) stepCounter--;
+      redrawCanvas();
+    }
+  });
+
+  document.getElementById("btn-redo").addEventListener("click", () => {
+    if (redoStack.length > 0) {
+      const item = redoStack.pop();
+      annotations.push(item);
+      if (item.type === "step") stepCounter++;
+      redrawCanvas();
+    }
+  });
+
+  document.getElementById("btn-clear").addEventListener("click", () => {
+    annotations = [];
+    redoStack = [];
+    stepCounter = 1;
+    redrawCanvas();
+  });
+
+  document.getElementById("btn-frame").addEventListener("click", () => {
+    frameEnabled = !frameEnabled;
+    document.getElementById("btn-frame").classList.toggle("active", frameEnabled);
+    redrawCanvas();
+  });
+
+  canvas.addEventListener("mousedown", onCanvasMouseDown);
+  canvas.addEventListener("mousemove", onCanvasMouseMove);
+  window.addEventListener("mouseup", onCanvasMouseUp);
+
+  document.getElementById("btn-copy").addEventListener("click", copyFinalImageToClipboard);
+  document.getElementById("btn-png").addEventListener("click", () => exportRaster("png", 1.0));
+  document.getElementById("btn-jpg").addEventListener("click", () => exportRaster("jpeg", 0.98));
+  document.getElementById("btn-webp").addEventListener("click", () => exportRaster("webp", 0.98));
+  document.getElementById("btn-pdf-fit").addEventListener("click", () => exportPdf("fit"));
+  document.getElementById("btn-pdf-a4").addEventListener("click", () => exportPdf("a4"));
+  document.getElementById("btn-print").addEventListener("click", printFinalImage);
+
+  document.getElementById("btn-clear-history").addEventListener("click", async () => {
+    await clearAllCaptures();
+    await renderHistorySidebar();
+  });
+
+  await loadInitialCapture();
+  await renderHistorySidebar();
+});
+
+function applyEditorLanguage(lang) {
+  const t = ISHOT_I18N[lang] || ISHOT_I18N.en;
   document.documentElement.lang = lang;
-  document.documentElement.dir = dict.dir;
+  document.documentElement.dir = t.dir;
 
-  const langBtn = document.getElementById("langToggle");
-  langBtn.textContent = dict.langLabel;
-  langBtn.title = dict.langTooltip;
+  document.getElementById("editor-app-title").textContent = t.editorAppTitle;
+  document.getElementById("lang-toggle").textContent = t.langBtn;
+  document.getElementById("editor-guide-label").textContent = t.guideBtn;
 
-  document.querySelectorAll("[data-i18n]").forEach((el) => {
-    const key = el.getAttribute("data-i18n");
-    if (dict[key]) el.textContent = dict[key];
-  });
+  document.getElementById("lbl-rect").textContent = t.toolRect;
+  document.getElementById("lbl-arrow").textContent = t.toolArrow;
+  document.getElementById("lbl-pen").textContent = t.toolPen;
+  document.getElementById("lbl-blur").textContent = t.toolBlur;
+  document.getElementById("lbl-step").textContent = t.toolStep;
+  document.getElementById("lbl-text").textContent = t.toolText;
 
-  document.querySelectorAll("[data-i18n-title]").forEach((el) => {
-    const key = el.getAttribute("data-i18n-title");
-    if (dict[key]) el.title = dict[key];
+  document.getElementById("lbl-color").textContent = t.colorLabel;
+  document.getElementById("lbl-size").textContent = t.sizeLabel;
+  document.getElementById("lbl-undo").textContent = t.undo;
+  document.getElementById("lbl-redo").textContent = t.redo;
+  document.getElementById("lbl-clear").textContent = t.clear;
+  document.getElementById("lbl-frame").textContent = t.frameToggle;
+
+  document.getElementById("lbl-copy").textContent = t.copyImg;
+  document.getElementById("lbl-png").textContent = t.exportPng;
+  document.getElementById("lbl-jpg").textContent = t.exportJpg;
+  document.getElementById("lbl-webp").textContent = t.exportWebp;
+  document.getElementById("lbl-pdf-fit").textContent = t.exportPdfFit;
+  document.getElementById("lbl-pdf-a4").textContent = t.exportPdfA4;
+  document.getElementById("lbl-print").textContent = t.printBtn;
+
+  document.getElementById("history-title").textContent = t.historyTitle;
+  document.getElementById("btn-clear-history").textContent = t.clearHistory;
+  document.getElementById("made-by-prefix").textContent = t.madeByPrefix;
+  document.getElementById("brand-link").textContent = t.brandName;
+
+  // Populate Guide Modal
+  document.getElementById("ed-guide-title").textContent = t.guideTitle;
+  document.getElementById("ed-guide-subtitle").textContent = t.guideSubtitle;
+  document.getElementById("ed-guide-privacy-title").textContent = t.guidePrivacyTitle;
+  document.getElementById("ed-guide-privacy-desc").textContent = t.guidePrivacyDesc;
+  document.getElementById("ed-guide-done-btn").textContent = t.guideClose;
+
+  const listEl = document.getElementById("ed-guide-items");
+  listEl.innerHTML = "";
+  t.guideItems.forEach((item) => {
+    const div = document.createElement("div");
+    div.className = "guide-item";
+    div.innerHTML = `<h3>${item.title}</h3><p>${item.desc}</p>`;
+    listEl.appendChild(div);
   });
 }
 
-function showToast(msg) {
-  const toast = document.getElementById("toast");
-  toast.textContent = msg;
-  toast.classList.remove("hidden");
-  setTimeout(() => toast.classList.add("hidden"), 1800);
+function extractCleanDomain(url) {
+  if (!url) return "";
+  try {
+    const u = new URL(url);
+    if (u.hostname) return u.hostname.replace(/^www\./, "");
+  } catch (e) {}
+  return "";
 }
 
-function loadImage(src) {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.onload = () => resolve(img);
-    img.onerror = reject;
-    img.src = src;
-  });
-}
+function updateHeaderBadges() {
+  const t = ISHOT_I18N[currentLang] || ISHOT_I18N.en;
+  const dimsEl = document.getElementById("capture-dims");
+  const srcEl = document.getElementById("capture-source");
 
-async function stitchSlicesToDataUrl(meta, slices) {
-  const dpr = meta.dpr || 1;
-  const firstImg = await loadImage(slices[0].dataUrl);
-  const fullW = firstImg.width;
-  const fullH = Math.round(meta.totalHeight * dpr);
-
-  const stitchCanvas = document.createElement("canvas");
-  stitchCanvas.width = fullW;
-  stitchCanvas.height = fullH;
-  const sctx = stitchCanvas.getContext("2d");
-  sctx.fillStyle = "#ffffff";
-  sctx.fillRect(0, 0, fullW, fullH);
-
-  for (const sl of slices) {
-    const img = await loadImage(sl.dataUrl);
-    const destY = Math.round(sl.y * dpr);
-    sctx.drawImage(img, 0, destY);
+  if (baseImage) {
+    dimsEl.textContent = `${baseImage.naturalWidth || baseImage.width} × ${baseImage.naturalHeight || baseImage.height} px`;
+  } else {
+    dimsEl.textContent = "1280 × 720 px";
   }
 
-  return stitchCanvas.toDataURL("image/png");
+  if (multiPages && multiPages.length > 1) {
+    srcEl.textContent = `${multiPages.length} ${t.tabsCountSuffix}`;
+  } else if (currentSourceLabel) {
+    srcEl.textContent = currentSourceLabel;
+  } else {
+    srcEl.textContent = t.readyStatus;
+  }
 }
 
-function drawAnnotation(targetCtx, item, sourceImg) {
-  targetCtx.save();
-  targetCtx.strokeStyle = item.color;
-  targetCtx.fillStyle = item.color;
-  targetCtx.lineWidth = item.size;
-  targetCtx.lineCap = "round";
-  targetCtx.lineJoin = "round";
+async function loadInitialCapture() {
+  const state = await chrome.storage.local.get(["ishot_active_capture_id", "ishot_multi_pages"]);
+  multiPages = state.ishot_multi_pages || null;
+  const records = await getAllCaptures(24);
+
+  let target = null;
+  if (state.ishot_active_capture_id) {
+    target = records.find((r) => r.id === state.ishot_active_capture_id);
+  }
+  if (!target && records.length > 0) {
+    target = records[0];
+  }
+
+  if (target) {
+    await loadRecordIntoCanvas(target);
+  } else {
+    createBlankWelcomeCanvas();
+  }
+}
+
+function createBlankWelcomeCanvas() {
+  const temp = document.createElement("canvas");
+  temp.width = 1280;
+  temp.height = 720;
+  const tctx = temp.getContext("2d");
+  tctx.fillStyle = "#F8FAFC";
+  tctx.fillRect(0, 0, 1280, 720);
+  tctx.fillStyle = "#64748B";
+  tctx.font = "600 24px 'Plus Jakarta Sans', sans-serif";
+  tctx.textAlign = "center";
+  tctx.fillText("iShot — Capture any page with Alt+S or Alt+F", 640, 360);
+
+  const img = new Image();
+  img.onload = () => {
+    baseImage = img;
+    currentSourceLabel = "";
+    currentUrl = "";
+    updateHeaderBadges();
+    redrawCanvas();
+  };
+  img.src = temp.toDataURL("image/png");
+}
+
+async function loadRecordIntoCanvas(rec) {
+  activeRecordId = rec.id;
+  currentUrl = rec.url || "";
+  currentSourceLabel = extractCleanDomain(rec.url) || "";
+  annotations = [];
+  redoStack = [];
+  stepCounter = 1;
+
+  const img = new Image();
+  img.onload = () => {
+    baseImage = img;
+    updateHeaderBadges();
+    redrawCanvas();
+  };
+  img.src = rec.dataUrl;
+}
+
+function buildCompositedCanvas() {
+  if (!baseImage) return canvas;
+
+  const work = document.createElement("canvas");
+  work.width = baseImage.naturalWidth || baseImage.width;
+  work.height = baseImage.naturalHeight || baseImage.height;
+  const wctx = work.getContext("2d");
+  wctx.imageSmoothingEnabled = true;
+  wctx.imageSmoothingQuality = "high";
+  wctx.drawImage(baseImage, 0, 0);
+
+  const allShapes = draftShape ? [...annotations, draftShape] : annotations;
+  for (const item of allShapes) {
+    renderAnnotationItem(wctx, work, item);
+  }
+
+  if (frameEnabled && typeof wrapWithBrowserFrame === "function") {
+    return wrapWithBrowserFrame(work, currentUrl);
+  }
+  return work;
+}
+
+function redrawCanvas() {
+  const finalCanvas = buildCompositedCanvas();
+  canvas.width = finalCanvas.width;
+  canvas.height = finalCanvas.height;
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(finalCanvas, 0, 0);
+}
+
+function renderAnnotationItem(c, sourceCanvas, item) {
+  c.save();
+  c.strokeStyle = item.color;
+  c.fillStyle = item.color;
+  c.lineWidth = item.size;
+  c.lineCap = "round";
+  c.lineJoin = "round";
 
   if (item.type === "rect") {
-    targetCtx.strokeRect(item.x, item.y, item.w, item.h);
+    c.strokeRect(item.x, item.y, item.w, item.h);
   } else if (item.type === "arrow") {
-    const { x1, y1, x2, y2 } = item;
-    targetCtx.beginPath();
-    targetCtx.moveTo(x1, y1);
-    targetCtx.lineTo(x2, y2);
-    targetCtx.stroke();
-
-    const angle = Math.atan2(y2 - y1, x2 - x1);
-    const headLen = Math.max(14, item.size * 4);
-    targetCtx.beginPath();
-    targetCtx.moveTo(x2, y2);
-    targetCtx.lineTo(x2 - headLen * Math.cos(angle - Math.PI / 6), y2 - headLen * Math.sin(angle - Math.PI / 6));
-    targetCtx.lineTo(x2 - headLen * Math.cos(angle + Math.PI / 6), y2 - headLen * Math.sin(angle + Math.PI / 6));
-    targetCtx.closePath();
-    targetCtx.fill();
+    drawArrow(c, item.x1, item.y1, item.x2, item.y2, item.size);
   } else if (item.type === "pen") {
-    if (item.points.length > 1) {
-      targetCtx.beginPath();
-      targetCtx.moveTo(item.points[0].x, item.points[0].y);
+    if (item.points && item.points.length > 1) {
+      c.beginPath();
+      c.moveTo(item.points[0].x, item.points[0].y);
       for (let i = 1; i < item.points.length; i++) {
-        targetCtx.lineTo(item.points[i].x, item.points[i].y);
+        c.lineTo(item.points[i].x, item.points[i].y);
       }
-      targetCtx.stroke();
+      c.stroke();
     }
-  } else if (item.type === "blur" && sourceImg) {
-    const bx = Math.min(item.x, item.x + item.w);
-    const by = Math.min(item.y, item.y + item.h);
-    const bw = Math.abs(item.w);
-    const bh = Math.abs(item.h);
+  } else if (item.type === "blur") {
+    const bx = Math.max(0, Math.round(Math.min(item.x, item.x + item.w)));
+    const by = Math.max(0, Math.round(Math.min(item.y, item.y + item.h)));
+    const bw = Math.abs(Math.round(item.w));
+    const bh = Math.abs(Math.round(item.h));
     if (bw > 4 && bh > 4) {
-      // Pixelated redact effect
-      const blockSize = 12;
-      const tempC = document.createElement("canvas");
-      const sw = Math.max(1, Math.floor(bw / blockSize));
-      const sh = Math.max(1, Math.floor(bh / blockSize));
-      tempC.width = sw;
-      tempC.height = sh;
-      const tctx = tempC.getContext("2d");
-      tctx.drawImage(sourceImg, bx, by, bw, bh, 0, 0, sw, sh);
-
-      targetCtx.imageSmoothingEnabled = false;
-      targetCtx.drawImage(tempC, 0, 0, sw, sh, bx, by, bw, bh);
-      targetCtx.imageSmoothingEnabled = true;
+      const pixelSize = 14;
+      const tmp = document.createElement("canvas");
+      tmp.width = Math.max(1, Math.ceil(bw / pixelSize));
+      tmp.height = Math.max(1, Math.ceil(bh / pixelSize));
+      const tctx = tmp.getContext("2d");
+      tctx.drawImage(sourceCanvas, bx, by, bw, bh, 0, 0, tmp.width, tmp.height);
+      c.imageSmoothingEnabled = false;
+      c.drawImage(tmp, 0, 0, tmp.width, tmp.height, bx, by, bw, bh);
+      c.imageSmoothingEnabled = true;
     }
   } else if (item.type === "step") {
-    const r = Math.max(16, item.size * 4.5);
-    targetCtx.beginPath();
-    targetCtx.arc(item.x, item.y, r, 0, Math.PI * 2);
-    targetCtx.fill();
-    targetCtx.lineWidth = 2;
-    targetCtx.strokeStyle = "#ffffff";
-    targetCtx.stroke();
+    const r = 17 + item.size;
+    c.beginPath();
+    c.arc(item.x, item.y, r, 0, Math.PI * 2);
+    c.fillStyle = item.color;
+    c.fill();
+    c.lineWidth = 2.5;
+    c.strokeStyle = "#FFFFFF";
+    c.stroke();
 
-    targetCtx.fillStyle = "#ffffff";
-    targetCtx.font = `bold ${Math.round(r * 1.15)}px -apple-system, sans-serif`;
-    targetCtx.textAlign = "center";
-    targetCtx.textBaseline = "middle";
-    targetCtx.fillText(String(item.num), item.x, item.y + 1);
+    c.fillStyle = "#FFFFFF";
+    c.font = `800 ${Math.round(r * 1.05)}px "Plus Jakarta Sans", sans-serif`;
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.fillText(String(item.num), item.x, item.y + 1);
   } else if (item.type === "text") {
-    const fontSize = Math.max(18, item.size * 5);
-    targetCtx.font = `bold ${fontSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
-    targetCtx.textBaseline = "top";
-    targetCtx.fillText(item.text, item.x, item.y);
+    const fontSize = 18 + item.size * 2;
+    c.font = `700 ${fontSize}px "Vazirmatn", "Plus Jakarta Sans", sans-serif`;
+    c.fillStyle = item.color;
+    c.fillText(item.text, item.x, item.y);
   }
-
-  targetCtx.restore();
+  c.restore();
 }
 
-function buildAnnotatedBaseCanvas() {
-  if (!baseImage) return null;
-  const c = document.createElement("canvas");
-  c.width = baseImage.width;
-  c.height = baseImage.height;
-  const cctx = c.getContext("2d");
-  cctx.drawImage(baseImage, 0, 0);
+function drawArrow(c, x1, y1, x2, y2, size) {
+  const headLen = 14 + size * 2.2;
+  const angle = Math.atan2(y2 - y1, x2 - x1);
+  c.beginPath();
+  c.moveTo(x1, y1);
+  c.lineTo(x2, y2);
+  c.stroke();
 
-  for (const item of annotations) {
-    drawAnnotation(cctx, item, baseImage);
-  }
-  if (currentDraft) {
-    drawAnnotation(cctx, currentDraft, baseImage);
-  }
-  return c;
-}
-
-function buildFinalOutputCanvas() {
-  const annotated = buildAnnotatedBaseCanvas();
-  if (!annotated) return null;
-  if (!frameEnabled) return annotated;
-
-  // Wrap inside sleek browser frame
-  const pad = 32;
-  const barH = 40;
-  const radius = 12;
-  const winW = annotated.width;
-  const winH = annotated.height + barH;
-
-  const out = document.createElement("canvas");
-  out.width = winW + pad * 2;
-  out.height = winH + pad * 2;
-  const octx = out.getContext("2d");
-
-  const grad = octx.createLinearGradient(0, 0, out.width, out.height);
-  grad.addColorStop(0, "#0f172a");
-  grad.addColorStop(1, "#1e293b");
-  octx.fillStyle = grad;
-  octx.fillRect(0, 0, out.width, out.height);
-
-  octx.save();
-  octx.shadowColor = "rgba(0,0,0,0.55)";
-  octx.shadowBlur = 28;
-  octx.shadowOffsetY = 12;
-  roundRect(octx, pad, pad, winW, winH, radius);
-  octx.fillStyle = "#1e293b";
-  octx.fill();
-  octx.restore();
-
-  octx.save();
-  roundRect(octx, pad, pad, winW, winH, radius);
-  octx.clip();
-
-  octx.fillStyle = "#0f172a";
-  octx.fillRect(pad, pad, winW, barH);
-
-  const dots = ["#ef4444", "#f59e0b", "#10b981"];
-  dots.forEach((col, i) => {
-    octx.beginPath();
-    octx.arc(pad + 18 + i * 18, pad + barH / 2, 5.5, 0, Math.PI * 2);
-    octx.fillStyle = col;
-    octx.fill();
-  });
-
-  let host = currentUrl || currentTitle;
-  try {
-    if (currentUrl) host = new URL(currentUrl).hostname || currentUrl;
-  } catch (_) {}
-  octx.fillStyle = "#94a3b8";
-  octx.font = "13px -apple-system, BlinkMacSystemFont, sans-serif";
-  octx.textBaseline = "middle";
-  octx.fillText(host, pad + 82, pad + barH / 2);
-
-  octx.drawImage(annotated, pad, pad + barH);
-  octx.restore();
-
-  octx.save();
-  roundRect(octx, pad, pad, winW, winH, radius);
-  octx.strokeStyle = "rgba(148, 163, 184, 0.3)";
-  octx.lineWidth = 1.5;
-  octx.stroke();
-  octx.restore();
-
-  return out;
-}
-
-function roundRect(ctx2, x, y, w, h, r) {
-  ctx2.beginPath();
-  ctx2.moveTo(x + r, y);
-  ctx2.arcTo(x + w, y, x + w, y + h, r);
-  ctx2.arcTo(x + w, y + h, x, y + h, r);
-  ctx2.arcTo(x, y + h, x, y, r);
-  ctx2.arcTo(x, y, x + w, y, r);
-  ctx2.closePath();
-}
-
-function redraw() {
-  const finalC = buildFinalOutputCanvas();
-  if (!finalC) return;
-  canvas.width = finalC.width;
-  canvas.height = finalC.height;
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-  ctx.drawImage(finalC, 0, 0);
+  c.beginPath();
+  c.moveTo(x2, y2);
+  c.lineTo(x2 - headLen * Math.cos(angle - Math.PI / 6), y2 - headLen * Math.sin(angle - Math.PI / 6));
+  c.lineTo(x2 - headLen * Math.cos(angle + Math.PI / 6), y2 - headLen * Math.sin(angle + Math.PI / 6));
+  c.closePath();
+  c.fill();
 }
 
 function getCanvasCoords(e) {
   const rect = canvas.getBoundingClientRect();
   const scaleX = canvas.width / rect.width;
   const scaleY = canvas.height / rect.height;
-  let x = (e.clientX - rect.left) * scaleX;
-  let y = (e.clientY - rect.top) * scaleY;
-  if (frameEnabled) {
-    x -= 32;
-    y -= 72; // 32 pad + 40 barH
-  }
-  return { x, y };
+  return {
+    x: (e.clientX - rect.left) * scaleX,
+    y: (e.clientY - rect.top) * scaleY
+  };
 }
 
-async function setActiveImage(dataUrl, title, url, saveToDb = true) {
-  currentTitle = title || "iShot Capture";
-  currentUrl = url || "";
-  document.getElementById("docTitle").textContent = currentTitle;
-  annotations = [];
-  redoStack = [];
-  stepCounter = 1;
-
-  baseImage = await loadImage(dataUrl);
-  redraw();
-
-  if (saveToDb) {
-    await saveCaptureToHistory({
-      dataUrl,
-      title: currentTitle,
-      url: currentUrl,
-      width: baseImage.width,
-      height: baseImage.height
+function onCanvasMouseDown(e) {
+  const pos = getCanvasCoords(e);
+  if (activeTool === "step") {
+    annotations.push({
+      type: "step",
+      x: pos.x,
+      y: pos.y,
+      num: stepCounter++,
+      color: strokeColor,
+      size: strokeSize
     });
-    await renderHistoryList();
-  }
-}
-
-async function renderHistoryList() {
-  const listEl = document.getElementById("historyList");
-  const items = await getAllHistoryCaptures();
-  listEl.innerHTML = "";
-
-  if (!items.length) {
-    const empty = document.createElement("div");
-    empty.style.color = "#64748b";
-    empty.style.fontSize = "12px";
-    empty.style.textAlign = "center";
-    empty.style.marginTop = "24px";
-    empty.textContent = ISHOT_I18N[currentLang].historyEmpty;
-    listEl.appendChild(empty);
-    return;
-  }
-
-  for (const item of items) {
-    const card = document.createElement("div");
-    card.className = "hist-card";
-    card.innerHTML = `
-      <img src="${item.dataUrl}" class="hist-thumb" alt="" />
-      <div class="hist-meta">
-        <span class="hist-title">${item.title}</span>
-        <button class="hist-del" title="${ISHOT_I18N[currentLang].deleteItem}">✕</button>
-      </div>
-    `;
-    card.querySelector(".hist-thumb").addEventListener("click", () => {
-      setActiveImage(item.dataUrl, item.title, item.url, false);
-    });
-    card.querySelector(".hist-del").addEventListener("click", async (e) => {
-      e.stopPropagation();
-      await deleteHistoryCapture(item.id);
-      await renderHistoryList();
-    });
-    listEl.appendChild(card);
-  }
-}
-
-function renderBatchStrip() {
-  const strip = document.getElementById("batchStrip");
-  if (!batchItems.length) {
-    strip.classList.add("hidden");
-    return;
-  }
-  strip.classList.remove("hidden");
-  strip.innerHTML = "";
-  batchItems.forEach((item, idx) => {
-    const pill = document.createElement("button");
-    pill.className = "batch-tab-pill" + (idx === activeBatchIndex ? " active" : "");
-    pill.textContent = `${idx + 1}. ${item.title}`;
-    pill.addEventListener("click", async () => {
-      activeBatchIndex = idx;
-      renderBatchStrip();
-      await setActiveImage(item.dataUrl, item.title, item.url, false);
-    });
-    strip.appendChild(pill);
-  });
-}
-
-document.addEventListener("DOMContentLoaded", async () => {
-  const savedLang = await getAppLang();
-  applyLanguage(savedLang);
-
-  document.getElementById("langToggle").addEventListener("click", async () => {
-    const next = currentLang === "en" ? "fa" : "en";
-    await setAppLang(next);
-    applyLanguage(next);
-    await renderHistoryList();
-  });
-
-  // Tool selection
-  document.querySelectorAll(".tool-btn[data-tool]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      document.querySelectorAll(".tool-btn[data-tool]").forEach((b) => b.classList.remove("active"));
-      btn.classList.add("active");
-      activeTool = btn.getAttribute("data-tool");
-    });
-  });
-
-  document.getElementById("colorPicker").addEventListener("input", (e) => {
-    strokeColor = e.target.value;
-  });
-
-  document.getElementById("strokeWidth").addEventListener("change", (e) => {
-    strokeSize = Number(e.target.value);
-  });
-
-  document.getElementById("btnUndo").addEventListener("click", () => {
-    if (!annotations.length) return;
-    redoStack.push(annotations.pop());
-    redraw();
-  });
-
-  document.getElementById("btnRedo").addEventListener("click", () => {
-    if (!redoStack.length) return;
-    annotations.push(redoStack.pop());
-    redraw();
-  });
-
-  document.getElementById("btnReset").addEventListener("click", () => {
-    annotations = [];
     redoStack = [];
-    stepCounter = 1;
-    redraw();
-  });
+    redrawCanvas();
+    return;
+  }
 
-  document.getElementById("btnToggleFrame").addEventListener("click", (e) => {
-    frameEnabled = !frameEnabled;
-    e.currentTarget.classList.toggle("active", frameEnabled);
-    redraw();
-  });
-
-  // Canvas drawing handlers
-  canvas.addEventListener("mousedown", (e) => {
-    if (!baseImage) return;
-    const pt = getCanvasCoords(e);
-
-    if (activeTool === "step") {
+  if (activeTool === "text") {
+    const t = ISHOT_I18N[currentLang] || ISHOT_I18N.en;
+    const txt = prompt(t.enterTextPrompt, t.defaultTextSample);
+    if (txt && txt.trim()) {
       annotations.push({
-        type: "step",
-        x: pt.x,
-        y: pt.y,
-        num: stepCounter++,
+        type: "text",
+        x: pos.x,
+        y: pos.y,
+        text: txt.trim(),
         color: strokeColor,
         size: strokeSize
       });
       redoStack = [];
-      redraw();
-      return;
+      redrawCanvas();
     }
+    return;
+  }
 
-    if (activeTool === "text") {
-      const txt = prompt(ISHOT_I18N[currentLang].enterTextPrompt);
-      if (txt && txt.trim()) {
-        annotations.push({
-          type: "text",
-          x: pt.x,
-          y: pt.y,
-          text: txt.trim(),
-          color: strokeColor,
-          size: strokeSize
-        });
-        redoStack = [];
-        redraw();
-      }
-      return;
-    }
+  isDrawing = true;
+  if (activeTool === "rect" || activeTool === "blur") {
+    draftShape = { type: activeTool, x: pos.x, y: pos.y, w: 0, h: 0, color: strokeColor, size: strokeSize };
+  } else if (activeTool === "arrow") {
+    draftShape = { type: "arrow", x1: pos.x, y1: pos.y, x2: pos.x, y2: pos.y, color: strokeColor, size: strokeSize };
+  } else if (activeTool === "pen") {
+    draftShape = { type: "pen", points: [pos], color: strokeColor, size: strokeSize };
+  }
+}
 
-    isDrawing = true;
-    if (activeTool === "rect" || activeTool === "blur") {
-      currentDraft = { type: activeTool, x: pt.x, y: pt.y, w: 0, h: 0, color: strokeColor, size: strokeSize };
-    } else if (activeTool === "arrow") {
-      currentDraft = { type: "arrow", x1: pt.x, y1: pt.y, x2: pt.x, y2: pt.y, color: strokeColor, size: strokeSize };
-    } else if (activeTool === "pen") {
-      currentDraft = { type: "pen", points: [pt], color: strokeColor, size: strokeSize };
-    }
-  });
+function onCanvasMouseMove(e) {
+  if (!isDrawing || !draftShape) return;
+  const pos = getCanvasCoords(e);
+  if (draftShape.type === "rect" || draftShape.type === "blur") {
+    draftShape.w = pos.x - draftShape.x;
+    draftShape.h = pos.y - draftShape.y;
+  } else if (draftShape.type === "arrow") {
+    draftShape.x2 = pos.x;
+    draftShape.y2 = pos.y;
+  } else if (draftShape.type === "pen") {
+    draftShape.points.push(pos);
+  }
+  redrawCanvas();
+}
 
-  canvas.addEventListener("mousemove", (e) => {
-    if (!isDrawing || !currentDraft) return;
-    const pt = getCanvasCoords(e);
-    if (currentDraft.type === "rect" || currentDraft.type === "blur") {
-      currentDraft.w = pt.x - currentDraft.x;
-      currentDraft.h = pt.y - currentDraft.y;
-    } else if (currentDraft.type === "arrow") {
-      currentDraft.x2 = pt.x;
-      currentDraft.y2 = pt.y;
-    } else if (currentDraft.type === "pen") {
-      currentDraft.points.push(pt);
-    }
-    redraw();
-  });
-
-  window.addEventListener("mouseup", () => {
-    if (!isDrawing || !currentDraft) return;
-    isDrawing = false;
-    annotations.push(currentDraft);
-    currentDraft = null;
+function onCanvasMouseUp() {
+  if (!isDrawing) return;
+  isDrawing = false;
+  if (draftShape) {
+    annotations.push(draftShape);
     redoStack = [];
-    redraw();
-  });
+    draftShape = null;
+    redrawCanvas();
+  }
+}
 
-  // Keyboard Undo/Redo
-  document.addEventListener("keydown", (e) => {
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
-      e.preventDefault();
-      if (e.shiftKey) {
-        if (redoStack.length) {
-          annotations.push(redoStack.pop());
-          redraw();
-        }
-      } else if (annotations.length) {
-        redoStack.push(annotations.pop());
-        redraw();
-      }
+async function copyFinalImageToClipboard() {
+  const out = buildCompositedCanvas();
+  out.toBlob(async (blob) => {
+    try {
+      await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+      showToast(ISHOT_I18N[currentLang].copiedToast);
+    } catch (e) {
+      exportRaster("png", 1.0);
     }
-  });
+  }, "image/png");
+}
 
-  // Copy to Clipboard
-  document.getElementById("btnCopy").addEventListener("click", async () => {
-    const out = buildFinalOutputCanvas();
-    if (!out) return;
-    const blob = await new Promise((r) => out.toBlob(r, "image/png"));
-    await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
-    showToast(ISHOT_I18N[currentLang].copiedClipboard);
-  });
+function exportRaster(fmt, quality) {
+  const out = buildCompositedCanvas();
+  const mime = fmt === "jpeg" ? "image/jpeg" : fmt === "webp" ? "image/webp" : "image/png";
+  const ext = fmt === "jpeg" ? "jpg" : fmt;
+  const dataUrl = out.toDataURL(mime, quality);
+  const a = document.createElement("a");
+  a.href = dataUrl;
+  a.download = `iShot_${Date.now()}.${ext}`;
+  a.click();
+}
 
-  // Image downloads
-  function downloadFormat(mime, ext, quality = 0.94) {
-    const out = buildFinalOutputCanvas();
-    if (!out) return;
-    const dataUrl = out.toDataURL(mime, quality);
-    chrome.downloads.download({
-      url: dataUrl,
-      filename: `iShot_${Date.now()}.${ext}`,
-      saveAs: false
+async function exportPdf(mode) {
+  const pages =
+    multiPages && multiPages.length > 1
+      ? multiPages
+      : [{ dataUrl: buildCompositedCanvas().toDataURL("image/png"), title: "iShot Capture" }];
+
+  const blob = await buildPdfBlobFromImages(pages, mode);
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `iShot_${mode.toUpperCase()}_${Date.now()}.pdf`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
+function printFinalImage() {
+  const dataUrl = buildCompositedCanvas().toDataURL("image/png");
+  const win = window.open("", "_blank");
+  if (!win) return;
+  win.document.write(`
+    <html>
+      <head><title>iShot Print</title></head>
+      <body style="margin:0;display:flex;justify-content:center;align-items:center;">
+        <img src="${dataUrl}" style="max-width:100%;height:auto;" onload="window.print();window.close();" />
+      </body>
+    </html>
+  `);
+  win.document.close();
+}
+
+async function renderHistorySidebar() {
+  const list = document.getElementById("history-list");
+  const t = ISHOT_I18N[currentLang] || ISHOT_I18N.en;
+  const records = await getAllCaptures(24);
+
+  if (!records || records.length === 0) {
+    list.innerHTML = `<div class="empty-history">${t.emptyHistory}</div>`;
+    return;
+  }
+
+  list.innerHTML = "";
+  for (const rec of records) {
+    const item = document.createElement("div");
+    item.className = `history-item ${rec.id === activeRecordId ? "active" : ""}`;
+    const timeStr = new Date(rec.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    const domain = extractCleanDomain(rec.url) || `${rec.width}×${rec.height}`;
+    item.innerHTML = `
+      <img class="history-thumb" src="${rec.dataUrl}" alt="Capture" />
+      <div class="history-meta">
+        <span>${domain} • ${timeStr}</span>
+        <button class="history-del">${t.deleteItem}</button>
+      </div>
+    `;
+    item.addEventListener("click", async (e) => {
+      if (e.target.classList.contains("history-del")) return;
+      multiPages = null;
+      await loadRecordIntoCanvas(rec);
+      await renderHistorySidebar();
     });
-  }
-
-  document.getElementById("btnPng").addEventListener("click", () => downloadFormat("image/png", "png"));
-  document.getElementById("btnJpg").addEventListener("click", () => downloadFormat("image/jpeg", "jpg", 0.92));
-  document.getElementById("btnWebp").addEventListener("click", () => downloadFormat("image/webp", "webp", 0.92));
-
-  // PDF Exports
-  async function exportPdf(mode) {
-    let canvasesToExport = [];
-    if (batchItems.length > 1) {
-      for (const item of batchItems) {
-        const img = await loadImage(item.dataUrl);
-        const c = document.createElement("canvas");
-        c.width = img.width;
-        c.height = img.height;
-        c.getContext("2d").drawImage(img, 0, 0);
-        canvasesToExport.push(c);
-      }
-    } else {
-      const out = buildFinalOutputCanvas();
-      if (out) canvasesToExport.push(out);
-    }
-    if (!canvasesToExport.length) return;
-
-    const pdfBlob = buildPdfBlobFromCanvases(canvasesToExport, mode);
-    const url = URL.createObjectURL(pdfBlob);
-    chrome.downloads.download({
-      url,
-      filename: `iShot_${Date.now()}.pdf`,
-      saveAs: false
+    item.querySelector(".history-del").addEventListener("click", async (e) => {
+      e.stopPropagation();
+      await deleteCaptureById(rec.id);
+      await renderHistorySidebar();
     });
+    list.appendChild(item);
   }
+}
 
-  document.getElementById("btnPdfFit").addEventListener("click", () => exportPdf("fit"));
-  document.getElementById("btnPdfA4").addEventListener("click", () => exportPdf("a4"));
-
-  document.getElementById("btnPrint").addEventListener("click", () => {
-    const out = buildFinalOutputCanvas();
-    if (!out) return;
-    const win = window.open("", "_blank");
-    win.document.write(`<img src="${out.toDataURL("image/png")}" style="max-width:100%;" onload="window.print();window.close();" />`);
-  });
-
-  document.getElementById("btnClearHistory").addEventListener("click", async () => {
-    await clearAllHistoryCaptures();
-    await renderHistoryList();
-  });
-
-  // Load initial pending capture or history
-  const params = new URLSearchParams(location.search);
-  const mode = params.get("mode");
-  const pendingRes = await chrome.storage.local.get(["ishot_pending"]);
-  const pending = pendingRes.ishot_pending;
-
-  if (mode === "single" && pending && pending.dataUrl) {
-    await chrome.storage.local.remove(["ishot_pending"]);
-    await setActiveImage(pending.dataUrl, pending.title, pending.url, true);
-  } else if (mode === "stitch" && pending && pending.slices) {
-    await chrome.storage.local.remove(["ishot_pending"]);
-    const stitchedUrl = await stitchSlicesToDataUrl(pending.meta, pending.slices);
-    await setActiveImage(stitchedUrl, pending.title, pending.url, true);
-  } else if (mode === "batch" && pending && pending.items && pending.items.length) {
-    await chrome.storage.local.remove(["ishot_pending"]);
-    batchItems = pending.items;
-    activeBatchIndex = 0;
-    renderBatchStrip();
-    await setActiveImage(batchItems[0].dataUrl, batchItems[0].title, batchItems[0].url, true);
-  } else {
-    await renderHistoryList();
-    const all = await getAllHistoryCaptures();
-    if (all.length) {
-      await setActiveImage(all[0].dataUrl, all[0].title, all[0].url, false);
-    }
-  }
-});
+function showToast(msg) {
+  const el = document.getElementById("toast-msg");
+  el.textContent = msg;
+  el.hidden = false;
+  setTimeout(() => {
+    el.hidden = true;
+  }, 2400);
+}

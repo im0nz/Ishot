@@ -3,98 +3,177 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>iShot Studio — by imonz</title>
+  <title>iShot Editor</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Vazirmatn:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="editor.css" />
 </head>
 <body>
-  <div class="studio">
-    <!-- Top Toolbar -->
-    <header class="topbar">
-      <div class="tb-left">
-        <img src="../icons/icon32.png" alt="iShot" class="logo" />
-        <div>
-          <span class="brand-name" data-i18n="editorTitle">iShot Studio</span>
-          <span class="brand-sub" id="docTitle">Capture</span>
+  <div class="editor-shell">
+    <!-- Top Header Bar -->
+    <header class="top-bar">
+      <div class="top-left">
+        <img src="../icons/icon.svg" alt="iShot" class="app-icon" />
+        <div class="title-block">
+          <div class="title-row">
+            <h1 id="editor-app-title">iShot Editor</h1>
+            <span class="meta-pill" id="capture-dims">1920 × 1080 px</span>
+            <span class="meta-pill domain-pill" id="capture-source">Ready</span>
+          </div>
         </div>
       </div>
 
-      <!-- Annotation Tools -->
-      <div class="tb-tools" id="toolGroup">
-        <button class="tool-btn active" data-tool="rect" data-i18n-title="toolRect" title="Rectangle">▭</button>
-        <button class="tool-btn" data-tool="arrow" data-i18n-title="toolArrow" title="Arrow">↗</button>
-        <button class="tool-btn" data-tool="pen" data-i18n-title="toolPen" title="Pen">✎</button>
-        <button class="tool-btn" data-tool="blur" data-i18n-title="toolBlur" title="Blur / Redact">▒</button>
-        <button class="tool-btn" data-tool="step" data-i18n-title="toolStep" title="Step Badge">①</button>
-        <button class="tool-btn" data-tool="text" data-i18n-title="toolText" title="Text">T</button>
+      <!-- Annotation & Style Toolbar -->
+      <div class="tools-ribbon">
+        <div class="tool-group">
+          <button class="tool-btn active" data-tool="rect">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="4" y="4" width="16" height="16" rx="2.5"/></svg>
+            <span id="lbl-rect">Rectangle</span>
+          </button>
+          <button class="tool-btn" data-tool="arrow">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="5" y1="19" x2="19" y2="5"/><polyline points="9 5 19 5 19 15"/></svg>
+            <span id="lbl-arrow">Arrow</span>
+          </button>
+          <button class="tool-btn" data-tool="pen">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/></svg>
+            <span id="lbl-pen">Freehand</span>
+          </button>
+          <button class="tool-btn" data-tool="blur">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></svg>
+            <span id="lbl-blur">Blur</span>
+          </button>
+          <button class="tool-btn" data-tool="step">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><path d="M12 8v8"/></svg>
+            <span id="lbl-step">Step</span>
+          </button>
+          <button class="tool-btn" data-tool="text">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/></svg>
+            <span id="lbl-text">Text</span>
+          </button>
+        </div>
 
-        <span class="sep"></span>
+        <div class="tool-group style-group">
+          <label class="style-control">
+            <span id="lbl-color">Color</span>
+            <input type="color" id="stroke-color" value="#EF4444" />
+          </label>
+          <label class="style-control">
+            <span id="lbl-size">Size</span>
+            <input type="range" id="stroke-size" min="2" max="14" value="4" />
+          </label>
+        </div>
 
-        <input type="color" id="colorPicker" value="#ef4444" title="Color" />
-        <select id="strokeWidth" title="Size">
-          <option value="2">2px</option>
-          <option value="4" selected>4px</option>
-          <option value="7">7px</option>
-        </select>
+        <div class="tool-group">
+          <button class="tool-btn" id="btn-undo">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 14L4 9l5-5"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>
+            <span id="lbl-undo">Undo</span>
+          </button>
+          <button class="tool-btn" id="btn-redo">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M15 14l5-5-5-5"/><path d="M4 20v-7a4 4 0 0 1 4-4h12"/></svg>
+            <span id="lbl-redo">Redo</span>
+          </button>
+          <button class="tool-btn danger-soft" id="btn-clear">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/></svg>
+            <span id="lbl-clear">Reset</span>
+          </button>
+        </div>
 
-        <span class="sep"></span>
-
-        <button class="tool-btn" id="btnUndo" data-i18n-title="undo" title="Undo">↶</button>
-        <button class="tool-btn" id="btnRedo" data-i18n-title="redo" title="Redo">↷</button>
-        <button class="tool-btn" id="btnReset" data-i18n-title="clearEdits" title="Reset">⟲</button>
-
-        <span class="sep"></span>
-
-        <button class="frame-btn" id="btnToggleFrame">
-          <span>🖼️</span>
-          <span data-i18n="frameToggle">Browser Frame</span>
+        <button class="tool-btn frame-pill" id="btn-frame">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="2" y="4" width="20" height="16" rx="3"/><line x1="2" y1="9" x2="22" y2="9"/></svg>
+          <span id="lbl-frame">Browser Frame</span>
         </button>
       </div>
 
-      <!-- Export Actions -->
-      <div class="tb-right">
-        <button class="export-btn primary" id="btnCopy">
-          <span>📋</span>
-          <span data-i18n="copyClipboard">Copy Image</span>
+      <!-- Top Right Controls -->
+      <div class="top-right">
+        <button class="header-pill-btn" id="editor-guide-btn">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/>
+          </svg>
+          <span id="editor-guide-label">Guide</span>
         </button>
-        <button class="export-btn" id="btnPng" data-i18n="downloadPng">PNG</button>
-        <button class="export-btn" id="btnJpg" data-i18n="downloadJpg">JPG</button>
-        <button class="export-btn" id="btnWebp" data-i18n="downloadWebp">WebP</button>
-        <button class="export-btn accent" id="btnPdfFit" data-i18n="exportPdfSingle">PDF (Fit)</button>
-        <button class="export-btn accent" id="btnPdfA4" data-i18n="exportPdfMulti">PDF (A4 Pages)</button>
-        <button class="export-btn" id="btnPrint" data-i18n="printImg">Print</button>
-        <button class="lang-btn" id="langToggle">فا</button>
+        <button class="header-pill-btn lang-pill" id="lang-toggle">فا</button>
       </div>
     </header>
 
-    <!-- Batch Tabs Strip (shown when capturing All Open Tabs) -->
-    <div id="batchStrip" class="batch-strip hidden"></div>
-
     <!-- Main Workspace -->
     <div class="workspace">
-      <div class="canvas-stage" id="canvasStage">
-        <canvas id="mainCanvas"></canvas>
-      </div>
-
-      <!-- Offline Private History Sidebar -->
-      <aside class="history-panel">
-        <div class="hp-header">
-          <h2 data-i18n="historyTitle">Local History (100% Private)</h2>
-          <button id="btnClearHistory" class="clear-btn" data-i18n="clearHistory">Clear All</button>
+      <aside class="history-sidebar">
+        <div class="sidebar-header">
+          <span id="history-title">Recent Captures</span>
+          <button class="text-danger-btn" id="btn-clear-history">Clear All</button>
         </div>
-        <p class="hp-note" data-i18n="privacyNote">100% Offline &amp; Private • Stored locally in your browser</p>
-        <div id="historyList" class="history-list"></div>
-        <div class="hp-footer">
-          <span data-i18n="madeBy">Crafted by</span>
-          <a href="https://imonz.ir" target="_blank" rel="noopener">imonz • imonz.ir</a>
-        </div>
+        <div class="history-list" id="history-list"></div>
       </aside>
+
+      <main class="canvas-stage" id="canvas-stage">
+        <div class="canvas-card">
+          <canvas id="editor-canvas"></canvas>
+        </div>
+        <div class="toast-msg" id="toast-msg" hidden></div>
+      </main>
     </div>
 
-    <div id="toast" class="toast hidden"></div>
+    <!-- Bottom Export & Credit Bar -->
+    <footer class="export-bar">
+      <div class="export-actions">
+        <button class="exp-btn primary" id="btn-copy">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+          <span id="lbl-copy">Copy</span>
+        </button>
+        <button class="exp-btn" id="btn-png">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span id="lbl-png">PNG</span>
+        </button>
+        <button class="exp-btn" id="btn-jpg">
+          <span id="lbl-jpg">JPG</span>
+        </button>
+        <button class="exp-btn" id="btn-webp">
+          <span id="lbl-webp">WebP</span>
+        </button>
+        <button class="exp-btn pdf-btn" id="btn-pdf-fit">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+          <span id="lbl-pdf-fit">PDF (Fit)</span>
+        </button>
+        <button class="exp-btn pdf-btn" id="btn-pdf-a4">
+          <span id="lbl-pdf-a4">PDF (A4)</span>
+        </button>
+        <button class="exp-btn" id="btn-print">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+          <span id="lbl-print">Print</span>
+        </button>
+      </div>
+
+      <div class="credit-note">
+        <span id="made-by-prefix">Made by</span>
+        <a href="https://imonz.ir" target="_blank" rel="noopener" class="brand-link" id="brand-link">iMonZ</a>
+      </div>
+    </footer>
+
+    <!-- Built-in Bilingual Guide Modal -->
+    <div class="guide-modal" id="editor-guide-modal" hidden>
+      <div class="guide-card">
+        <div class="guide-top">
+          <div>
+            <h2 id="ed-guide-title">iShot Quick Guide</h2>
+            <p id="ed-guide-subtitle">Everything you can do without leaving your browser</p>
+          </div>
+          <button class="guide-close-icon" id="ed-guide-close-x" aria-label="Close">✕</button>
+        </div>
+        <div class="guide-list" id="ed-guide-items"></div>
+        <div class="privacy-box">
+          <strong id="ed-guide-privacy-title">100% Offline & Private</strong>
+          <p id="ed-guide-privacy-desc">All screenshots and history stay strictly inside your browser's local storage.</p>
+        </div>
+        <button class="guide-done-btn" id="ed-guide-done-btn">Got It</button>
+      </div>
+    </div>
   </div>
 
   <script src="../utils/i18n.js"></script>
   <script src="../utils/storage.js"></script>
+  <script src="../utils/frame-renderer.js"></script>
   <script src="../utils/pdf-builder.js"></script>
   <script src="editor.js"></script>
 </body>

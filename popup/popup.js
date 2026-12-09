@@ -1,91 +1,142 @@
-// iShot Popup Controller
-// Author: imonz | https://imonz.ir
-
+// iShot Popup Controller — by iMonZ
 let currentLang = "en";
 
-function applyLanguage(lang) {
-  currentLang = lang;
-  const dict = ISHOT_I18N[lang] || ISHOT_I18N.en;
-  document.documentElement.lang = lang;
-  document.documentElement.dir = dict.dir;
-
-  document.getElementById("tagline").textContent = dict.tagline;
-  const langBtn = document.getElementById("langToggle");
-  langBtn.textContent = dict.langLabel;
-  langBtn.title = dict.langTooltip;
-
-  document.querySelectorAll("[data-i18n]").forEach((el) => {
-    const key = el.getAttribute("data-i18n");
-    if (dict[key]) el.textContent = dict[key];
-  });
-}
-
-function showStatus(text, isError = false) {
-  const el = document.getElementById("statusBanner");
-  el.textContent = text;
-  el.className = isError ? "status error" : "status";
-}
-
 document.addEventListener("DOMContentLoaded", async () => {
-  const savedLang = await getAppLang();
-  applyLanguage(savedLang);
+  currentLang = await getSavedLanguage();
+  applyLanguage(currentLang);
 
-  document.getElementById("langToggle").addEventListener("click", async () => {
-    const next = currentLang === "en" ? "fa" : "en";
-    await setAppLang(next);
-    applyLanguage(next);
+  document.getElementById("lang-toggle").addEventListener("click", async () => {
+    currentLang = currentLang === "en" ? "fa" : "en";
+    await setSavedLanguage(currentLang);
+    applyLanguage(currentLang);
   });
 
-  document.getElementById("btnArea").addEventListener("click", () => {
-    chrome.runtime.sendMessage({ action: "start-area" }, (res) => {
-      if (res && !res.ok) {
-        showStatus(ISHOT_I18N[currentLang].restrictedPage, true);
-      } else {
-        window.close();
-      }
-    });
+  // Guide Modal Controls
+  const guideModal = document.getElementById("guide-modal");
+  document.getElementById("guide-btn").addEventListener("click", () => {
+    guideModal.hidden = false;
+  });
+  document.getElementById("guide-close-x").addEventListener("click", () => {
+    guideModal.hidden = true;
+  });
+  document.getElementById("guide-done-btn").addEventListener("click", () => {
+    guideModal.hidden = true;
+  });
+  guideModal.addEventListener("click", (e) => {
+    if (e.target === guideModal) guideModal.hidden = true;
   });
 
-  document.getElementById("btnFull").addEventListener("click", () => {
-    showStatus(ISHOT_I18N[currentLang].capturingFull, false);
-    chrome.runtime.sendMessage({ action: "start-full" }, (res) => {
-      if (res && !res.ok) {
-        showStatus(ISHOT_I18N[currentLang].restrictedPage, true);
-      } else {
-        window.close();
-      }
-    });
-  });
-
-  document.getElementById("btnVisible").addEventListener("click", () => {
-    chrome.runtime.sendMessage({ action: "start-visible" }, (res) => {
-      if (res && !res.ok) {
-        showStatus(ISHOT_I18N[currentLang].restrictedPage, true);
-      } else {
-        window.close();
-      }
-    });
-  });
-
-  document.getElementById("btnDelay").addEventListener("click", () => {
-    chrome.runtime.sendMessage({ action: "start-delay", seconds: 3 }, (res) => {
-      if (res && !res.ok) {
-        showStatus(ISHOT_I18N[currentLang].restrictedPage, true);
-      } else {
-        window.close();
-      }
-    });
-  });
-
-  document.getElementById("btnTabs").addEventListener("click", () => {
-    showStatus(ISHOT_I18N[currentLang].capturingTabs, false);
-    chrome.runtime.sendMessage({ action: "start-all-tabs" }, () => {
+  document.getElementById("btn-area").addEventListener("click", async () => {
+    const resp = await chrome.runtime.sendMessage({ action: "start-area" });
+    if (resp && resp.ok) {
       window.close();
-    });
+    } else {
+      showStatus(ISHOT_I18N[currentLang].restrictedPage);
+    }
   });
 
-  document.getElementById("btnHistory").addEventListener("click", () => {
-    chrome.tabs.create({ url: chrome.runtime.getURL("editor/editor.html?mode=history") });
+  document.getElementById("btn-visible").addEventListener("click", async () => {
+    const resp = await chrome.runtime.sendMessage({ action: "capture-visible" });
+    if (resp && resp.ok) {
+      window.close();
+    } else {
+      showStatus(ISHOT_I18N[currentLang].restrictedPage);
+    }
+  });
+
+  document.getElementById("btn-full").addEventListener("click", async () => {
+    const t = ISHOT_I18N[currentLang];
+    showStatus(t.capturingFull);
+    const resp = await chrome.runtime.sendMessage({ action: "capture-full" });
+    if (resp && resp.ok) {
+      window.close();
+    } else {
+      showStatus(t.restrictedPage);
+    }
+  });
+
+  document.getElementById("btn-delay").addEventListener("click", async () => {
+    const t = ISHOT_I18N[currentLang];
+    let sec = 3;
+    showStatus(`${t.countdownText} ${sec}${t.seconds}...`);
+    const timer = setInterval(async () => {
+      sec -= 1;
+      if (sec > 0) {
+        showStatus(`${t.countdownText} ${sec}${t.seconds}...`);
+      } else {
+        clearInterval(timer);
+        const resp = await chrome.runtime.sendMessage({ action: "capture-visible" });
+        if (resp && resp.ok) {
+          window.close();
+        } else {
+          showStatus(t.restrictedPage);
+        }
+      }
+    }, 1000);
+  });
+
+  document.getElementById("btn-tabs-pdf").addEventListener("click", async () => {
+    const t = ISHOT_I18N[currentLang];
+    showStatus(t.capturingTabs);
+    const resp = await chrome.runtime.sendMessage({ action: "capture-all-tabs-pdf" });
+    if (resp && resp.ok) {
+      window.close();
+    }
+  });
+
+  document.getElementById("btn-editor").addEventListener("click", async () => {
+    await chrome.runtime.sendMessage({ action: "open-editor" });
     window.close();
   });
 });
+
+function applyLanguage(lang) {
+  const t = ISHOT_I18N[lang] || ISHOT_I18N.en;
+  document.documentElement.lang = lang;
+  document.documentElement.dir = t.dir;
+
+  document.getElementById("version-badge").textContent = t.versionBadge;
+  document.getElementById("lang-toggle").textContent = t.langBtn;
+  document.getElementById("lang-toggle").title = t.langBtnTitle;
+  document.getElementById("guide-btn-label").textContent = t.guideBtn;
+  document.getElementById("guide-btn").title = t.guideBtnTitle;
+
+  document.getElementById("subtitle").textContent = t.subtitle;
+  document.getElementById("area-title").textContent = t.areaTitle;
+  document.getElementById("area-desc").textContent = t.areaDesc;
+  document.getElementById("full-title").textContent = t.fullTitle;
+  document.getElementById("full-desc").textContent = t.fullDesc;
+  document.getElementById("visible-title").textContent = t.visibleTitle;
+  document.getElementById("visible-desc").textContent = t.visibleDesc;
+  document.getElementById("delay-title").textContent = t.delayTitle;
+  document.getElementById("delay-desc").textContent = t.delayDesc;
+  document.getElementById("tabs-title").textContent = t.tabsPdfTitle;
+  document.getElementById("tabs-desc").textContent = t.tabsPdfDesc;
+  document.getElementById("editor-btn-text").textContent = t.editorBtn;
+
+  document.getElementById("made-by-prefix").textContent = t.madeByPrefix;
+  document.getElementById("brand-link").textContent = t.brandName;
+
+  // Populate Guide Modal
+  document.getElementById("guide-title").textContent = t.guideTitle;
+  document.getElementById("guide-subtitle").textContent = t.guideSubtitle;
+  document.getElementById("guide-privacy-title").textContent = t.guidePrivacyTitle;
+  document.getElementById("guide-privacy-desc").textContent = t.guidePrivacyDesc;
+  document.getElementById("guide-done-btn").textContent = t.guideClose;
+
+  const listEl = document.getElementById("guide-items-container");
+  listEl.innerHTML = "";
+  t.guideItems.forEach((item) => {
+    const div = document.createElement("div");
+    div.className = "guide-item";
+    div.innerHTML = `<h3>${item.title}</h3><p>${item.desc}</p>`;
+    listEl.appendChild(div);
+  });
+}
+
+function showStatus(text) {
+  const banner = document.getElementById("status-banner");
+  const label = document.getElementById("status-text");
+  label.textContent = text;
+  banner.hidden = false;
+}

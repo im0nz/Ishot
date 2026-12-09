@@ -1,168 +1,167 @@
-// iShot Zero-Dependency Client-Side Binary PDF 1.4 Builder
-// Author: imonz | https://imonz.ir
+// iShot Zero-Dependency High-Quality PDF 1.4 Generator — by iMonZ
+async function buildPdfBlobFromImages(pages, mode = "fit") {
+  const processedPages = [];
+  for (const p of pages) {
+    const img = await loadHtmlImage(p.dataUrl);
+    const canvas = document.createElement("canvas");
+    canvas.width = img.naturalWidth || img.width;
+    canvas.height = img.naturalHeight || img.height;
+    const ctx = canvas.getContext("2d");
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    ctx.fillStyle = "#FFFFFF";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(img, 0, 0);
 
-function dataUrlToUint8Array(dataUrl) {
-  const base64 = dataUrl.split(",")[1];
-  const binary = atob(base64);
-  const len = binary.length;
-  const bytes = new Uint8Array(len);
-  for (let i = 0; i < len; i++) {
-    bytes[i] = binary.charCodeAt(i);
+    // 0.98 near-lossless quality for sharp text and crisp UI details
+    const jpegDataUrl = canvas.toDataURL("image/jpeg", 0.98);
+    const jpegBytes = dataUrlToUint8Array(jpegDataUrl);
+
+    let pageW, pageH, drawX, drawY, drawW, drawH;
+    if (mode === "a4") {
+      pageW = 595.28;
+      pageH = 841.89;
+      const margin = 24;
+      const availW = pageW - margin * 2;
+      const availH = pageH - margin * 2;
+      const scale = Math.min(availW / canvas.width, availH / canvas.height);
+      drawW = canvas.width * scale;
+      drawH = canvas.height * scale;
+      drawX = (pageW - drawW) / 2;
+      drawY = pageH - margin - drawH;
+    } else {
+      pageW = canvas.width * 0.75;
+      pageH = canvas.height * 0.75;
+      drawX = 0;
+      drawY = 0;
+      drawW = pageW;
+      drawH = pageH;
+    }
+
+    processedPages.push({
+      width: canvas.width,
+      height: canvas.height,
+      jpegBytes,
+      pageW,
+      pageH,
+      drawX,
+      drawY,
+      drawW,
+      drawH
+    });
   }
-  return bytes;
-}
 
-function canvasToJpegData(canvas, quality = 0.92) {
-  const dataUrl = canvas.toDataURL("image/jpeg", quality);
-  return {
-    bytes: dataUrlToUint8Array(dataUrl),
-    width: canvas.width,
-    height: canvas.height
-  };
-}
-
-/**
- * Generates a valid PDF Blob from an array of HTMLCanvasElement objects.
- * mode: 'fit' (exact page dimensions per image) or 'a4' (multi-page A4 595x842 pt)
- */
-function buildPdfBlobFromCanvases(canvases, mode = "fit") {
+  const encoder = new TextEncoder();
   const chunks = [];
   let offset = 0;
-  const offsets = [0]; // object 0 is free
+  const xref = [0];
 
   function pushStr(str) {
-    const enc = new TextEncoder().encode(str);
-    chunks.push(enc);
-    offset += enc.length;
+    const bytes = encoder.encode(str);
+    chunks.push(bytes);
+    offset += bytes.length;
   }
 
-  function pushBytes(uint8) {
-    chunks.push(uint8);
-    offset += uint8.length;
-  }
-
-  function startObj(num) {
-    offsets[num] = offset;
-    pushStr(`${num} 0 obj\n`);
-  }
-
-  function endObj() {
-    pushStr("\nendobj\n");
-  }
-
-  // Expand canvases into page slices if mode === 'a4'
-  const pagesData = [];
-  if (mode === "a4") {
-    const A4_W = 595.28;
-    const A4_H = 841.89;
-    const margin = 24;
-    const usableW = A4_W - margin * 2;
-    const usableH = A4_H - margin * 2;
-
-    for (const c of canvases) {
-      const scale = usableW / c.width;
-      const slicePxH = Math.floor(usableH / scale);
-      let y = 0;
-      while (y < c.height) {
-        const h = Math.min(slicePxH, c.height - y);
-        const sliceCanvas = document.createElement("canvas");
-        sliceCanvas.width = c.width;
-        sliceCanvas.height = h;
-        const sctx = sliceCanvas.getContext("2d");
-        sctx.fillStyle = "#ffffff";
-        sctx.fillRect(0, 0, c.width, h);
-        sctx.drawImage(c, 0, y, c.width, h, 0, 0, c.width, h);
-
-        const drawW = usableW;
-        const drawH = h * scale;
-        pagesData.push({
-          pageW: A4_W,
-          pageH: A4_H,
-          drawX: margin,
-          drawY: A4_H - margin - drawH,
-          drawW,
-          drawH,
-          img: canvasToJpegData(sliceCanvas, 0.92)
-        });
-        y += h;
-      }
-    }
-  } else {
-    for (const c of canvases) {
-      // Convert pixels to points (72/96 = 0.75), capped nicely
-      const ptW = Math.max(100, c.width * 0.75);
-      const ptH = Math.max(100, c.height * 0.75);
-      pagesData.push({
-        pageW: ptW,
-        pageH: ptH,
-        drawX: 0,
-        drawY: 0,
-        drawW: ptW,
-        drawH: ptH,
-        img: canvasToJpegData(c, 0.92)
-      });
-    }
+  function pushBytes(bytes) {
+    chunks.push(bytes);
+    offset += bytes.length;
   }
 
   pushStr("%PDF-1.4\n%\xFF\xFF\xFF\xFF\n");
 
-  // Obj 1: Catalog
-  startObj(1);
-  pushStr("<< /Type /Catalog /Pages 2 0 R >>");
-  endObj();
+  const pageCount = processedPages.length;
+  const pageObjIds = [];
 
-  // Obj 2: Pages (placeholder kids list written now)
-  const pageObjNums = [];
-  let nextObj = 3;
-  for (let i = 0; i < pagesData.length; i++) {
-    pageObjNums.push(nextObj);
-    nextObj += 3; // Page, Content, Image XObject
+  // Object 1: Catalog
+  xref[1] = offset;
+  pushStr("1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n");
+
+  // Reserve Object 2 for Pages tree
+  let nextObjId = 3;
+  const pageBlocks = [];
+
+  for (let i = 0; i < pageCount; i++) {
+    const p = processedPages[i];
+    const pageId = nextObjId++;
+    const imgId = nextObjId++;
+    const contentId = nextObjId++;
+    pageObjIds.push(pageId);
+    pageBlocks.push({ p, pageId, imgId, contentId });
   }
 
-  startObj(2);
-  pushStr(`<< /Type /Pages /Kids [${pageObjNums.map((n) => `${n} 0 R`).join(" ")}] /Count ${pagesData.length} >>`);
-  endObj();
+  // Object 2: Pages
+  xref[2] = offset;
+  const kidsStr = pageObjIds.map((id) => `${id} 0 R`).join(" ");
+  pushStr(`2 0 obj\n<< /Type /Pages /Kids [ ${kidsStr} ] /Count ${pageCount} >>\nendobj\n`);
 
-  pagesData.forEach((p, idx) => {
-    const pageObj = pageObjNums[idx];
-    const contentObj = pageObj + 1;
-    const imgObj = pageObj + 2;
-    const imgName = `/Im${idx + 1}`;
+  for (const blk of pageBlocks) {
+    const { p, pageId, imgId, contentId } = blk;
 
     // Page Object
-    startObj(pageObj);
+    xref[pageId] = offset;
     pushStr(
-      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${p.pageW.toFixed(2)} ${p.pageH.toFixed(2)}] ` +
-      `/Resources << /XObject << ${imgName} ${imgObj} 0 R >> >> /Contents ${contentObj} 0 R >>`
+      `${pageId} 0 obj\n` +
+      `<< /Type /Page /Parent 2 0 R ` +
+      `/MediaBox [0 0 ${p.pageW.toFixed(2)} ${p.pageH.toFixed(2)}] ` +
+      `/Resources << /XObject << /Im0 ${imgId} 0 R >> >> ` +
+      `/Contents ${contentId} 0 R >>\n` +
+      `endobj\n`
     );
-    endObj();
-
-    // Content Stream
-    const stream = `q ${p.drawW.toFixed(2)} 0 0 ${p.drawH.toFixed(2)} ${p.drawX.toFixed(2)} ${p.drawY.toFixed(2)} cm ${imgName} Do Q`;
-    startObj(contentObj);
-    pushStr(`<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`);
-    endObj();
 
     // Image XObject
-    startObj(imgObj);
+    xref[imgId] = offset;
     pushStr(
-      `<< /Type /XObject /Subtype /Image /Width ${p.img.width} /Height ${p.img.height} ` +
-      `/ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${p.img.bytes.length} >>\nstream\n`
+      `${imgId} 0 obj\n` +
+      `<< /Type /XObject /Subtype /Image ` +
+      `/Width ${p.width} /Height ${p.height} ` +
+      `/ColorSpace /DeviceRGB /BitsPerComponent 8 ` +
+      `/Filter /DCTDecode /Length ${p.jpegBytes.length} >>\n` +
+      `stream\n`
     );
-    pushBytes(p.img.bytes);
-    pushStr("\nendstream");
-    endObj();
-  });
+    pushBytes(p.jpegBytes);
+    pushStr("\nendstream\nendobj\n");
 
-  const xrefStart = offset;
-  pushStr(`xref\n0 ${offsets.length}\n`);
-  pushStr("0000000000 65535 f \n");
-  for (let i = 1; i < offsets.length; i++) {
-    const offStr = String(offsets[i]).padStart(10, "0");
-    pushStr(`${offStr} 00000 n \n`);
+    // Content Stream
+    const streamCmd = `q\n${p.drawW.toFixed(2)} 0 0 ${p.drawH.toFixed(2)} ${p.drawX.toFixed(2)} ${p.drawY.toFixed(2)} cm\n/Im0 Do\nQ\n`;
+    const streamBytes = encoder.encode(streamCmd);
+    xref[contentId] = offset;
+    pushStr(`${contentId} 0 obj\n<< /Length ${streamBytes.length} >>\nstream\n`);
+    pushBytes(streamBytes);
+    pushStr("endstream\nendobj\n");
   }
 
-  pushStr(`trailer\n<< /Size ${offsets.length} /Root 1 0 R >>\nstartxref\n${xrefStart}\n%%EOF`);
+  const xrefOffset = offset;
+  pushStr(`xref\n0 ${nextObjId}\n`);
+  pushStr("0000000000 65535 f \n");
+  for (let id = 1; id < nextObjId; id++) {
+    const pos = String(xref[id] || 0).padStart(10, "0");
+    pushStr(`${pos} 00000 n \n`);
+  }
+
+  pushStr(
+    `trailer\n<< /Size ${nextObjId} /Root 1 0 R >>\n` +
+    `startxref\n${xrefOffset}\n%%EOF`
+  );
 
   return new Blob(chunks, { type: "application/pdf" });
+}
+
+function loadHtmlImage(src) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = reject;
+    img.src = src;
+  });
+}
+
+function dataUrlToUint8Array(dataUrl) {
+  const base64 = dataUrl.split(",")[1];
+  const bin = atob(base64);
+  const len = bin.length;
+  const arr = new Uint8Array(len);
+  for (let i = 0; i < len; i++) {
+    arr[i] = bin.charCodeAt(i);
+  }
+  return arr;
 }

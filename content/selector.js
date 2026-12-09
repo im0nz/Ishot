@@ -1,516 +1,373 @@
-// iShot Smart Element Snap, Pixel Loupe & Floating Action Bar
-// Author: imonz | https://imonz.ir
-
+// iShot Interactive Area & Smart DOM Element Selector — by iMonZ
 (() => {
   if (window.__ishotSelectorActive) return;
   window.__ishotSelectorActive = true;
 
-  const TEXTS = {
-    en: {
-      dir: "ltr",
-      hint: "Click an element to snap, or drag to select area • Enter: Copy • Esc: Cancel",
-      copy: "Copy",
-      copied: "Copied!",
-      frame: "Frame",
-      edit: "Edit",
-      save: "Save",
-      cancel: "Cancel"
-    },
-    fa: {
-      dir: "rtl",
-      hint: "روی یک المان کلیک کنید یا با موس کادر بکشید • Enter: کپی • Esc: لغو",
-      copy: "کپی",
-      copied: "کپی شد!",
-      frame: "قاب",
-      edit: "ویرایش",
-      save: "ذخیره",
-      cancel: "لغو"
+  let lang = "en";
+  let t = ISHOT_I18N.en;
+  let state = "hover";
+  let startX = 0, startY = 0;
+  let rect = null;
+  let frameEnabled = false;
+  let viewportImg = null;
+  let dpr = window.devicePixelRatio || 1;
+
+  const root = document.createElement("div");
+  root.id = "ishot-overlay-root";
+
+  const canvas = document.createElement("canvas");
+  canvas.id = "ishot-backdrop-canvas";
+  const ctx = canvas.getContext("2d");
+
+  const hintPill = document.createElement("div");
+  hintPill.id = "ishot-hint-pill";
+
+  const dimBadge = document.createElement("div");
+  dimBadge.id = "ishot-dim-badge";
+
+  const loupe = document.createElement("div");
+  loupe.id = "ishot-loupe";
+  const loupeCanvas = document.createElement("canvas");
+  loupeCanvas.id = "ishot-loupe-canvas";
+  loupeCanvas.width = 124;
+  loupeCanvas.height = 112;
+  const loupeCtx = loupeCanvas.getContext("2d");
+  const loupeMeta = document.createElement("div");
+  loupeMeta.id = "ishot-loupe-meta";
+  loupe.appendChild(loupeCanvas);
+  loupe.appendChild(loupeMeta);
+
+  const actionBar = document.createElement("div");
+  actionBar.id = "ishot-action-bar";
+
+  root.appendChild(canvas);
+  root.appendChild(hintPill);
+  root.appendChild(dimBadge);
+  root.appendChild(loupe);
+  root.appendChild(actionBar);
+
+  function resizeCanvas() {
+    canvas.width = window.innerWidth * dpr;
+    canvas.height = window.innerHeight * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    drawOverlay();
+  }
+
+  function drawOverlay() {
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    ctx.clearRect(0, 0, vw, vh);
+
+    ctx.fillStyle = "rgba(15, 23, 42, 0.38)";
+    ctx.fillRect(0, 0, vw, vh);
+
+    if (rect && rect.w > 2 && rect.h > 2) {
+      ctx.clearRect(rect.x, rect.y, rect.w, rect.h);
+
+      ctx.save();
+      ctx.strokeStyle = "#007AFF";
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(rect.x, rect.y, rect.w, rect.h);
+
+      const hs = 8;
+      ctx.fillStyle = "#FFFFFF";
+      ctx.strokeStyle = "#007AFF";
+      ctx.lineWidth = 2;
+      const corners = [
+        [rect.x, rect.y],
+        [rect.x + rect.w, rect.y],
+        [rect.x, rect.y + rect.h],
+        [rect.x + rect.w, rect.y + rect.h]
+      ];
+      corners.forEach(([cx, cy]) => {
+        ctx.beginPath();
+        ctx.arc(cx, cy, hs / 2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      });
+      ctx.restore();
+
+      dimBadge.style.display = "block";
+      dimBadge.textContent = `${Math.round(rect.w)} × ${Math.round(rect.h)} px`;
+      const badgeTop = rect.y > 36 ? rect.y - 30 : rect.y + 8;
+      dimBadge.style.left = `${Math.max(8, Math.min(vw - 135, rect.x))}px`;
+      dimBadge.style.top = `${badgeTop}px`;
+    } else {
+      dimBadge.style.display = "none";
     }
-  };
-
-  let state = {
-    screenshotImg: null,
-    dpr: window.devicePixelRatio || 1,
-    lang: "en",
-    pageTitle: document.title || "Web Page",
-    pageUrl: location.href,
-    mode: "hover", // hover | dragging | locked
-    startX: 0,
-    startY: 0,
-    rect: null, // { x, y, w, h }
-    hoveredLabel: "",
-    frameEnabled: false
-  };
-
-  let root, selBox, dimBadge, loupeCanvas, loupeCtx, floatingBar, frameWrap;
-
-  function cleanup() {
-    window.__ishotSelectorActive = false;
-    document.removeEventListener("keydown", onKeyDown, true);
-    if (root) root.remove();
   }
 
-  function createUI() {
-    const t = TEXTS[state.lang] || TEXTS.en;
-    root = document.createElement("div");
-    root.id = "ishot-overlay-root";
-    root.dir = t.dir;
-
-    const hint = document.createElement("div");
-    hint.id = "ishot-hint-pill";
-    hint.textContent = t.hint;
-    root.appendChild(hint);
-
-    frameWrap = document.createElement("div");
-    frameWrap.id = "ishot-preview-frame-wrap";
-    let displayDomain = state.pageUrl;
-    try {
-      displayDomain = new URL(state.pageUrl).hostname || state.pageUrl;
-    } catch (_) {}
-    frameWrap.innerHTML = `
-      <div id="ishot-preview-frame-bar">
-        <span class="ishot-dot r"></span>
-        <span class="ishot-dot y"></span>
-        <span class="ishot-dot g"></span>
-        <span class="ishot-url-pill">${escapeHtml(displayDomain)}</span>
-      </div>
-    `;
-    root.appendChild(frameWrap);
-
-    selBox = document.createElement("div");
-    selBox.id = "ishot-selection-box";
-    root.appendChild(selBox);
-
-    dimBadge = document.createElement("div");
-    dimBadge.id = "ishot-dim-badge";
-    root.appendChild(dimBadge);
-
-    loupeCanvas = document.createElement("canvas");
-    loupeCanvas.id = "ishot-loupe";
-    loupeCanvas.width = 116;
-    loupeCanvas.height = 116;
-    loupeCtx = loupeCanvas.getContext("2d");
-    root.appendChild(loupeCanvas);
-
-    floatingBar = document.createElement("div");
-    floatingBar.id = "ishot-floating-bar";
-    floatingBar.innerHTML = `
-      <button type="button" class="ishot-fb-btn primary" id="ishot-act-copy">📋 <span>${t.copy}</span></button>
-      <button type="button" class="ishot-fb-btn" id="ishot-act-frame">🖼️ <span>${t.frame}</span></button>
-      <button type="button" class="ishot-fb-btn" id="ishot-act-edit">✏️ <span>${t.edit}</span></button>
-      <button type="button" class="ishot-fb-btn" id="ishot-act-save">💾 <span>${t.save}</span></button>
-      <button type="button" class="ishot-fb-btn danger" id="ishot-act-cancel">✕</button>
-    `;
-    root.appendChild(floatingBar);
-
-    document.documentElement.appendChild(root);
-
-    // Events
-    root.addEventListener("mousedown", onMouseDown);
-    root.addEventListener("mousemove", onMouseMove);
-    root.addEventListener("mouseup", onMouseUp);
-    document.addEventListener("keydown", onKeyDown, true);
-
-    floatingBar.addEventListener("mousedown", (e) => e.stopPropagation());
-    document.getElementById("ishot-act-copy").addEventListener("click", handleCopy);
-    document.getElementById("ishot-act-frame").addEventListener("click", handleToggleFrame);
-    document.getElementById("ishot-act-edit").addEventListener("click", handleEdit);
-    document.getElementById("ishot-act-save").addEventListener("click", handleSave);
-    document.getElementById("ishot-act-cancel").addEventListener("click", cleanup);
-  }
-
-  function escapeHtml(str) {
-    return String(str).replace(/[&<>"']/g, (m) => ({
-      "&": "&amp;",
-      "<": "&lt;",
-      ">": "&gt;",
-      '"': "&quot;",
-      "'": "&#39;"
-    }[m]));
-  }
-
-  function detectElementAt(x, y) {
-    // Temporarily allow elementsFromPoint through overlay
+  function detectSmartElement(clientX, clientY) {
     root.style.pointerEvents = "none";
-    const els = document.elementsFromPoint(x, y);
+    const el = document.elementFromPoint(clientX, clientY);
     root.style.pointerEvents = "auto";
 
-    for (const el of els) {
-      if (!el || el === document.documentElement || el === document.body) continue;
-      if (el.id && el.id.startsWith("ishot-")) continue;
-      const r = el.getBoundingClientRect();
-      if (r.width >= 16 && r.height >= 16 && r.width <= window.innerWidth && r.height <= window.innerHeight) {
-        const tag = el.tagName.toLowerCase();
-        const cls = typeof el.className === "string" && el.className.trim()
-          ? "." + el.className.trim().split(/\s+/)[0]
-          : "";
+    if (!el || el === document.body || el === document.documentElement) {
+      return null;
+    }
+
+    let candidate = el;
+    for (let i = 0; i < 4 && candidate && candidate !== document.body; i++) {
+      const r = candidate.getBoundingClientRect();
+      if (r.width >= 36 && r.height >= 28 && r.width < window.innerWidth * 0.96 && r.height < window.innerHeight * 0.94) {
         return {
-          rect: {
-            x: Math.max(0, Math.round(r.left)),
-            y: Math.max(0, Math.round(r.top)),
-            w: Math.min(window.innerWidth - Math.max(0, Math.round(r.left)), Math.round(r.width)),
-            h: Math.min(window.innerHeight - Math.max(0, Math.round(r.top)), Math.round(r.height))
-          },
-          label: `${tag}${cls}`
+          x: Math.max(0, r.left),
+          y: Math.max(0, r.top),
+          w: Math.min(window.innerWidth - Math.max(0, r.left), r.width),
+          h: Math.min(window.innerHeight - Math.max(0, r.top), r.height)
         };
       }
+      candidate = candidate.parentElement;
     }
     return null;
   }
 
-  function renderSelectionBox() {
-    if (!state.rect || state.rect.w < 4 || state.rect.h < 4) {
-      selBox.style.display = "none";
-      dimBadge.style.display = "none";
-      frameWrap.style.display = "none";
-      return;
-    }
-
-    const { x, y, w, h } = state.rect;
-    selBox.style.display = "block";
-    selBox.style.left = `${x}px`;
-    selBox.style.top = `${y}px`;
-    selBox.style.width = `${w}px`;
-    selBox.style.height = `${h}px`;
-    selBox.classList.toggle("locked", state.mode === "locked");
-
-    // Live Browser Frame Preview toggle
-    if (state.mode === "locked" && state.frameEnabled) {
-      const headerH = 32;
-      const topPos = Math.max(4, y - headerH);
-      frameWrap.style.display = "block";
-      frameWrap.style.left = `${x}px`;
-      frameWrap.style.top = `${topPos}px`;
-      frameWrap.style.width = `${w}px`;
-      frameWrap.style.height = `${h + (y - topPos)}px`;
-    } else {
-      frameWrap.style.display = "none";
-    }
-
-    dimBadge.style.display = "block";
-    const prefix = state.mode === "hover" && state.hoveredLabel ? `${state.hoveredLabel} • ` : "";
-    dimBadge.textContent = `${prefix}${Math.round(w)} × ${Math.round(h)}`;
-    const badgeTop = y > 30 ? y - 26 : y + 6;
-    dimBadge.style.left = `${Math.min(window.innerWidth - 150, Math.max(6, x))}px`;
-    dimBadge.style.top = `${badgeTop}px`;
-  }
-
   function updateLoupe(clientX, clientY) {
-    if (!state.screenshotImg || state.mode === "locked") {
-      loupeCanvas.style.display = "none";
+    if (!viewportImg) {
+      loupe.style.display = "none";
       return;
     }
-    loupeCanvas.style.display = "block";
-    const offset = 22;
-    let lx = clientX + offset;
-    let ly = clientY + offset;
-    if (lx + 120 > window.innerWidth) lx = clientX - 134;
-    if (ly + 120 > window.innerHeight) ly = clientY - 134;
-    loupeCanvas.style.left = `${lx}px`;
-    loupeCanvas.style.top = `${ly}px`;
+    loupe.style.display = "block";
+    const offsetX = clientX + 150 > window.innerWidth ? -142 : 20;
+    const offsetY = clientY + 170 > window.innerHeight ? -160 : 20;
+    loupe.style.left = `${clientX + offsetX}px`;
+    loupe.style.top = `${clientY + offsetY}px`;
 
     const zoom = 4;
-    const sampleSize = 116 / zoom; // 29px
-    const sx = (clientX - sampleSize / 2) * state.dpr;
-    const sy = (clientY - sampleSize / 2) * state.dpr;
-    const sw = sampleSize * state.dpr;
-    const sh = sampleSize * state.dpr;
+    const sampleW = Math.floor(124 / zoom);
+    const sampleH = Math.floor(112 / zoom);
+    const sx = Math.max(0, Math.round(clientX * dpr - sampleW / 2));
+    const sy = Math.max(0, Math.round(clientY * dpr - sampleH / 2));
 
-    loupeCtx.clearRect(0, 0, 116, 116);
     loupeCtx.imageSmoothingEnabled = false;
-    loupeCtx.drawImage(state.screenshotImg, sx, sy, sw, sh, 0, 0, 116, 116);
+    loupeCtx.clearRect(0, 0, 124, 112);
+    loupeCtx.drawImage(viewportImg, sx, sy, sampleW, sampleH, 0, 0, 124, 112);
 
-    // Crosshair
-    loupeCtx.strokeStyle = "rgba(56, 189, 248, 0.85)";
+    loupeCtx.strokeStyle = "rgba(0, 122, 255, 0.85)";
     loupeCtx.lineWidth = 1;
     loupeCtx.beginPath();
-    loupeCtx.moveTo(58, 0);
-    loupeCtx.lineTo(58, 116);
-    loupeCtx.moveTo(0, 58);
-    loupeCtx.lineTo(116, 58);
+    loupeCtx.moveTo(62, 0);
+    loupeCtx.lineTo(62, 112);
+    loupeCtx.moveTo(0, 56);
+    loupeCtx.lineTo(124, 56);
     loupeCtx.stroke();
+
+    let hex = "#007AFF";
+    try {
+      const px = loupeCtx.getImageData(62, 56, 1, 1).data;
+      hex = "#" + [px[0], px[1], px[2]].map((v) => v.toString(16).padStart(2, "0")).join("").toUpperCase();
+    } catch (e) {}
+    loupeMeta.innerHTML = `<span>${Math.round(clientX)},${Math.round(clientY)}</span><span>${hex}</span>`;
   }
 
-  function positionFloatingBar() {
-    if (!state.rect) return;
-    const { x, y, w, h } = state.rect;
-    floatingBar.style.display = "flex";
-    const barRect = floatingBar.getBoundingClientRect();
-    let left = x + w - barRect.width;
-    if (left < 10) left = x;
-    if (left + barRect.width > window.innerWidth - 10) {
-      left = window.innerWidth - barRect.width - 10;
+  function buildActionBar() {
+    actionBar.dir = t.dir;
+    actionBar.innerHTML = `
+      <button class="ishot-bar-btn primary" id="ishot-btn-copy">${t.selCopy}</button>
+      <button class="ishot-bar-btn ${frameEnabled ? "active" : ""}" id="ishot-btn-frame">${t.selFrame}</button>
+      <button class="ishot-bar-btn" id="ishot-btn-edit">${t.selEdit}</button>
+      <button class="ishot-bar-btn" id="ishot-btn-save">${t.selSave}</button>
+      <button class="ishot-bar-btn danger" id="ishot-btn-cancel">${t.selCancel}</button>
+    `;
+
+    actionBar.querySelector("#ishot-btn-copy").onclick = async () => {
+      const cropped = await produceCroppedCanvas();
+      if (!cropped) return;
+      cropped.toBlob(async (blob) => {
+        try {
+          await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+          const btn = actionBar.querySelector("#ishot-btn-copy");
+          btn.textContent = t.selCopied;
+          setTimeout(() => cleanup(), 450);
+        } catch (err) {
+          const dataUrl = cropped.toDataURL("image/png");
+          chrome.runtime.sendMessage({
+            action: "finalize-capture",
+            dataUrl,
+            width: cropped.width,
+            height: cropped.height,
+            mode: "area"
+          });
+          cleanup();
+        }
+      }, "image/png");
+    };
+
+    actionBar.querySelector("#ishot-btn-frame").onclick = () => {
+      frameEnabled = !frameEnabled;
+      actionBar.querySelector("#ishot-btn-frame").classList.toggle("active", frameEnabled);
+    };
+
+    actionBar.querySelector("#ishot-btn-edit").onclick = async () => {
+      const cropped = await produceCroppedCanvas();
+      if (!cropped) return;
+      const dataUrl = cropped.toDataURL("image/png");
+      chrome.runtime.sendMessage({
+        action: "finalize-capture",
+        dataUrl,
+        width: cropped.width,
+        height: cropped.height,
+        mode: "area"
+      });
+      cleanup();
+    };
+
+    actionBar.querySelector("#ishot-btn-save").onclick = async () => {
+      const cropped = await produceCroppedCanvas();
+      if (!cropped) return;
+      const dataUrl = cropped.toDataURL("image/png");
+      chrome.runtime.sendMessage({
+        action: "download-direct",
+        dataUrl,
+        filename: `iShot_${Date.now()}.png`
+      });
+      cleanup();
+    };
+
+    actionBar.querySelector("#ishot-btn-cancel").onclick = () => cleanup();
+  }
+
+  function showActionBar() {
+    if (!rect) return;
+    buildActionBar();
+    actionBar.style.display = "flex";
+    const barW = actionBar.offsetWidth || 380;
+    const barH = actionBar.offsetHeight || 46;
+    const left = Math.max(10, Math.min(window.innerWidth - barW - 10, rect.x + rect.w - barW));
+    const top =
+      rect.y + rect.h + barH + 14 < window.innerHeight
+        ? rect.y + rect.h + 10
+        : Math.max(10, rect.y - barH - 10);
+    actionBar.style.left = `${left}px`;
+    actionBar.style.top = `${top}px`;
+  }
+
+  async function produceCroppedCanvas() {
+    if (!rect || rect.w < 2 || rect.h < 2) return null;
+    root.style.visibility = "hidden";
+    await new Promise((r) => setTimeout(r, 85));
+
+    const resp = await chrome.runtime.sendMessage({ action: "grab-viewport-for-crop" });
+    root.style.visibility = "visible";
+
+    if (!resp || !resp.ok || !resp.dataUrl) return null;
+    const img = await loadImg(resp.dataUrl);
+    const scaleX = img.naturalWidth / window.innerWidth;
+    const scaleY = img.naturalHeight / window.innerHeight;
+
+    const sx = Math.round(rect.x * scaleX);
+    const sy = Math.round(rect.y * scaleY);
+    const sw = Math.max(1, Math.round(rect.w * scaleX));
+    const sh = Math.max(1, Math.round(rect.h * scaleY));
+
+    const out = document.createElement("canvas");
+    out.width = sw;
+    out.height = sh;
+    const octx = out.getContext("2d");
+    octx.imageSmoothingEnabled = true;
+    octx.imageSmoothingQuality = "high";
+    octx.drawImage(img, sx, sy, sw, sh, 0, 0, sw, sh);
+
+    if (frameEnabled && typeof wrapWithBrowserFrame === "function") {
+      return wrapWithBrowserFrame(out, window.location.href);
     }
-    let top = y + h + 10;
-    if (top + barRect.height > window.innerHeight - 10) {
-      top = Math.max(10, y - barRect.height - 10);
-    }
-    floatingBar.style.left = `${Math.max(10, left)}px`;
-    floatingBar.style.top = `${top}px`;
+    return out;
+  }
+
+  function loadImg(src) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = reject;
+      img.src = src;
+    });
   }
 
   function onMouseDown(e) {
-    if (e.button !== 0) return;
-    if (floatingBar.contains(e.target)) return;
-
-    floatingBar.style.display = "none";
-    frameWrap.style.display = "none";
-    state.mode = "dragging";
-    state.startX = e.clientX;
-    state.startY = e.clientY;
-    state.dragMoved = false;
+    if (e.target.closest("#ishot-action-bar")) return;
+    state = "dragging";
+    actionBar.style.display = "none";
+    startX = e.clientX;
+    startY = e.clientY;
+    rect = { x: startX, y: startY, w: 0, h: 0 };
+    drawOverlay();
   }
 
   function onMouseMove(e) {
-    if (state.mode === "locked") return;
-
-    if (state.mode === "dragging") {
-      const dx = Math.abs(e.clientX - state.startX);
-      const dy = Math.abs(e.clientY - state.startY);
-      if (dx > 5 || dy > 5) state.dragMoved = true;
-
-      if (state.dragMoved) {
-        const x = Math.min(state.startX, e.clientX);
-        const y = Math.min(state.startY, e.clientY);
-        const w = Math.abs(e.clientX - state.startX);
-        const h = Math.abs(e.clientY - state.startY);
-        state.rect = { x, y, w, h };
-        renderSelectionBox();
-      }
+    if (state === "dragging") {
+      const x = Math.min(startX, e.clientX);
+      const y = Math.min(startY, e.clientY);
+      const w = Math.abs(e.clientX - startX);
+      const h = Math.abs(e.clientY - startY);
+      rect = { x, y, w, h };
+      drawOverlay();
       updateLoupe(e.clientX, e.clientY);
-      return;
+    } else if (state === "hover") {
+      const smart = detectSmartElement(e.clientX, e.clientY);
+      rect = smart;
+      drawOverlay();
+      updateLoupe(e.clientX, e.clientY);
     }
-
-    // Hover mode: smart element snap
-    const hit = detectElementAt(e.clientX, e.clientY);
-    if (hit) {
-      state.rect = hit.rect;
-      state.hoveredLabel = hit.label;
-    } else {
-      state.rect = null;
-      state.hoveredLabel = "";
-    }
-    renderSelectionBox();
-    updateLoupe(e.clientX, e.clientY);
   }
 
   function onMouseUp(e) {
-    if (state.mode !== "dragging") return;
-
-    if (!state.dragMoved) {
-      // Single click: lock onto hovered smart element!
-      const hit = detectElementAt(e.clientX, e.clientY);
-      if (hit && hit.rect.w >= 10 && hit.rect.h >= 10) {
-        state.rect = hit.rect;
-      } else {
-        state.mode = "hover";
+    if (state !== "dragging") return;
+    loupe.style.display = "none";
+    if (!rect || (rect.w < 6 && rect.h < 6)) {
+      const smart = detectSmartElement(e.clientX, e.clientY);
+      if (smart) {
+        rect = smart;
+        state = "selected";
+        drawOverlay();
+        showActionBar();
         return;
       }
-    }
-
-    if (!state.rect || state.rect.w < 8 || state.rect.h < 8) {
-      state.mode = "hover";
+      state = "hover";
+      rect = null;
+      drawOverlay();
       return;
     }
-
-    state.mode = "locked";
-    loupeCanvas.style.display = "none";
-    renderSelectionBox();
-    positionFloatingBar();
+    state = "selected";
+    drawOverlay();
+    showActionBar();
   }
 
   function onKeyDown(e) {
     if (e.key === "Escape") {
-      e.preventDefault();
       cleanup();
-    } else if (e.key === "Enter" && state.mode === "locked") {
-      e.preventDefault();
-      handleCopy();
-    } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s" && state.mode === "locked") {
-      e.preventDefault();
-      handleSave();
+    } else if (e.key === "Enter" && state === "selected") {
+      const copyBtn = actionBar.querySelector("#ishot-btn-copy");
+      if (copyBtn) copyBtn.click();
     }
   }
 
-  function renderCroppedCanvas() {
-    const { x, y, w, h } = state.rect;
-    const dpr = state.dpr;
-    const cropW = Math.round(w * dpr);
-    const cropH = Math.round(h * dpr);
-
-    if (!state.frameEnabled) {
-      const c = document.createElement("canvas");
-      c.width = cropW;
-      c.height = cropH;
-      const ctx = c.getContext("2d");
-      ctx.drawImage(
-        state.screenshotImg,
-        Math.round(x * dpr),
-        Math.round(y * dpr),
-        cropW,
-        cropH,
-        0,
-        0,
-        cropW,
-        cropH
-      );
-      return c;
-    }
-
-    // Render with sleek Browser Window Frame + Soft Drop Shadow
-    const pad = Math.round(28 * dpr);
-    const barH = Math.round(36 * dpr);
-    const radius = Math.round(12 * dpr);
-    const winW = cropW;
-    const winH = cropH + barH;
-
-    const c = document.createElement("canvas");
-    c.width = winW + pad * 2;
-    c.height = winH + pad * 2;
-    const ctx = c.getContext("2d");
-
-    // Subtle dark gradient backdrop
-    const bgGrad = ctx.createLinearGradient(0, 0, c.width, c.height);
-    bgGrad.addColorStop(0, "#0f172a");
-    bgGrad.addColorStop(1, "#1e293b");
-    ctx.fillStyle = bgGrad;
-    ctx.fillRect(0, 0, c.width, c.height);
-
-    // Shadow
-    ctx.save();
-    ctx.shadowColor = "rgba(0, 0, 0, 0.55)";
-    ctx.shadowBlur = Math.round(26 * dpr);
-    ctx.shadowOffsetY = Math.round(10 * dpr);
-    roundRectPath(ctx, pad, pad, winW, winH, radius);
-    ctx.fillStyle = "#1e293b";
-    ctx.fill();
-    ctx.restore();
-
-    // Clip rounded window
-    ctx.save();
-    roundRectPath(ctx, pad, pad, winW, winH, radius);
-    ctx.clip();
-
-    // Top bar
-    ctx.fillStyle = "#0f172a";
-    ctx.fillRect(pad, pad, winW, barH);
-
-    // Traffic dots
-    const dotY = pad + barH / 2;
-    const dotR = Math.round(5 * dpr);
-    const dotGap = Math.round(16 * dpr);
-    const dotStart = pad + Math.round(16 * dpr);
-    const colors = ["#ef4444", "#f59e0b", "#10b981"];
-    colors.forEach((col, i) => {
-      ctx.beginPath();
-      ctx.arc(dotStart + i * dotGap, dotY, dotR, 0, Math.PI * 2);
-      ctx.fillStyle = col;
-      ctx.fill();
-    });
-
-    // Domain pill
-    let host = state.pageUrl;
-    try { host = new URL(state.pageUrl).hostname || state.pageUrl; } catch (_) {}
-    ctx.fillStyle = "#94a3b8";
-    ctx.font = `${Math.round(12 * dpr)}px -apple-system, BlinkMacSystemFont, sans-serif`;
-    ctx.textBaseline = "middle";
-    ctx.fillText(host, dotStart + dotGap * 3 + Math.round(8 * dpr), dotY);
-
-    // Screenshot content
-    ctx.drawImage(
-      state.screenshotImg,
-      Math.round(x * dpr),
-      Math.round(y * dpr),
-      cropW,
-      cropH,
-      pad,
-      pad + barH,
-      cropW,
-      cropH
-    );
-    ctx.restore();
-
-    // Outer border
-    ctx.save();
-    roundRectPath(ctx, pad, pad, winW, winH, radius);
-    ctx.strokeStyle = "rgba(148, 163, 184, 0.3)";
-    ctx.lineWidth = Math.max(1, Math.round(1 * dpr));
-    ctx.stroke();
-    ctx.restore();
-
-    return c;
-  }
-
-  function roundRectPath(ctx, x, y, w, h, r) {
-    ctx.beginPath();
-    ctx.moveTo(x + r, y);
-    ctx.arcTo(x + w, y, x + w, y + h, r);
-    ctx.arcTo(x + w, y + h, x, y + h, r);
-    ctx.arcTo(x, y + h, x, y, r);
-    ctx.arcTo(x, y, x + w, y, r);
-    ctx.closePath();
-  }
-
-  function handleToggleFrame() {
-    state.frameEnabled = !state.frameEnabled;
-    const btn = document.getElementById("ishot-act-frame");
-    btn.classList.toggle("active", state.frameEnabled);
-    renderSelectionBox();
-  }
-
-  async function handleCopy() {
-    const t = TEXTS[state.lang] || TEXTS.en;
-    const copyBtn = document.getElementById("ishot-act-copy");
-    try {
-      const canvas = renderCroppedCanvas();
-      const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
-      await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
-      copyBtn.classList.remove("primary");
-      copyBtn.classList.add("success");
-      copyBtn.innerHTML = `✓ <span>${t.copied}</span>`;
-      setTimeout(cleanup, 650);
-    } catch (err) {
-      console.error("Clipboard copy failed:", err);
-      // Fallback: open editor if page blocks clipboard
-      handleEdit();
-    }
-  }
-
-  function handleEdit() {
-    const canvas = renderCroppedCanvas();
-    const dataUrl = canvas.toDataURL("image/png");
-    chrome.runtime.sendMessage({
-      action: "open-editor-with-data",
-      dataUrl,
-      title: state.pageTitle,
-      url: state.pageUrl
-    });
-    cleanup();
-  }
-
-  function handleSave() {
-    const canvas = renderCroppedCanvas();
-    const dataUrl = canvas.toDataURL("image/png");
-    chrome.runtime.sendMessage({
-      action: "download-data-url",
-      dataUrl,
-      filename: `iShot_${Date.now()}.png`
-    });
-    cleanup();
+  function cleanup() {
+    window.removeEventListener("resize", resizeCanvas);
+    window.removeEventListener("keydown", onKeyDown, true);
+    root.remove();
+    window.__ishotSelectorActive = false;
   }
 
   chrome.runtime.onMessage.addListener((msg) => {
     if (msg.action === "init-selector") {
-      state.lang = msg.lang === "fa" ? "fa" : "en";
-      state.pageTitle = msg.pageTitle || document.title;
-      state.pageUrl = msg.pageUrl || location.href;
+      lang = msg.lang || "en";
+      t = ISHOT_I18N[lang] || ISHOT_I18N.en;
+      hintPill.dir = t.dir;
+      hintPill.textContent = t.selHint;
+      document.documentElement.appendChild(root);
+      resizeCanvas();
 
-      const img = new Image();
-      img.onload = () => {
-        state.screenshotImg = img;
-        createUI();
-      };
-      img.src = msg.screenshotUrl;
+      chrome.runtime.sendMessage({ action: "grab-viewport-for-crop" }, async (resp) => {
+        if (resp && resp.ok && resp.dataUrl) {
+          viewportImg = await loadImg(resp.dataUrl);
+        }
+      });
+
+      root.addEventListener("mousedown", onMouseDown);
+      root.addEventListener("mousemove", onMouseMove);
+      root.addEventListener("mouseup", onMouseUp);
+      window.addEventListener("resize", resizeCanvas);
+      window.addEventListener("keydown", onKeyDown, true);
     }
   });
 })();

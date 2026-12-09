@@ -1,132 +1,231 @@
-// iShot Bilingual Dictionary (English Default + Persian)
-// Author: imonz | https://imonz.ir
-
+// iShot Bilingual Dictionary (English & Persian) — by iMonZ
 const ISHOT_I18N = {
   en: {
     dir: "ltr",
-    langLabel: "فا",
-    langTooltip: "تغییر زبان به فارسی",
-    tagline: "Smart Screenshot & PDF Studio",
-    captureArea: "Select Area / Smart Element",
-    captureAreaSub: "Drag box or click any page block • Alt+S",
-    captureFull: "Full Scrolling Page",
-    captureFullSub: "Auto-scroll & hide sticky headers • Alt+F",
-    captureVisible: "Visible Area",
-    captureVisibleSub: "Instant viewport snapshot • Alt+V",
-    captureDelay: "Delayed Capture (3s)",
-    captureDelaySub: "Capture dropdowns & hover menus",
-    captureTabs: "All Open Tabs → PDF",
-    captureTabsSub: "Combine all tabs into one document",
-    openHistory: "Editor & Capture History",
-    restrictedPage: "Chrome internal pages cannot be captured.",
-    capturingFull: "Scrolling & capturing page...",
+    langBtn: "فا",
+    langBtnTitle: "تغییر زبان به فارسی",
+    versionBadge: "v1.1",
+    subtitle: "Smart Screenshot & PDF Capture",
+    guideBtn: "Guide",
+    guideBtnTitle: "Features & Shortcuts Guide",
+    areaTitle: "Select Area / Smart Element",
+    areaDesc: "Drag to crop or click any page block • Alt+S",
+    fullTitle: "Full Scrolling Page",
+    fullDesc: "Auto-scroll stitch & hide sticky headers • Alt+F",
+    visibleTitle: "Visible Area",
+    visibleDesc: "Instant capture of current viewport • Alt+V",
+    delayTitle: "3s Delayed Shot",
+    delayDesc: "Great for dropdowns & tooltips",
+    tabsPdfTitle: "All Open Tabs → PDF",
+    tabsPdfDesc: "Merge open tabs into one PDF",
+    editorBtn: "Open Editor & Offline History",
+    madeByPrefix: "Made by",
+    brandName: "iMonZ",
+    capturingFull: "Scrolling & stitching full page...",
     capturingTabs: "Capturing open tabs...",
-    // Selector overlay
-    selHint: "Click an element to snap, or drag to select area • Enter: Copy • Esc: Cancel",
-    btnCopy: "Copy",
-    btnCopied: "Copied!",
-    btnFrame: "Frame",
-    btnEdit: "Edit",
-    btnSave: "Save",
-    btnCancel: "Cancel",
-    delayCountdown: "Capturing in",
+    countdownText: "Capturing in",
+    seconds: "s",
+    restrictedPage: "Browser system pages cannot be captured. Open a regular website tab.",
+
+    // Context Menu
+    ctxParent: "iShot — Smart Screenshot",
+    ctxArea: "Select Area / Smart Element (Alt+S)",
+    ctxFull: "Capture Full Scrolling Page (Alt+F)",
+    ctxVisible: "Capture Visible Area (Alt+V)",
+    ctxDelay: "Delayed Capture (3 Seconds)",
+    ctxTabsPdf: "Merge All Open Tabs → PDF",
+    ctxEditor: "Open Editor & History",
+
+    // Selector Overlay
+    selHint: "Click any highlighted block or drag to select • Esc to cancel",
+    selCopy: "Copy",
+    selCopied: "Copied!",
+    selFrame: "Frame",
+    selEdit: "Edit",
+    selSave: "Save PNG",
+    selCancel: "Cancel",
+
     // Editor
-    editorTitle: "iShot Studio",
+    editorAppTitle: "iShot Editor",
     toolRect: "Rectangle",
     toolArrow: "Arrow",
-    toolPen: "Pen",
+    toolPen: "Freehand",
     toolBlur: "Blur / Redact",
     toolStep: "Step Badge",
     toolText: "Text",
+    colorLabel: "Color",
+    sizeLabel: "Size",
     undo: "Undo",
     redo: "Redo",
-    clearEdits: "Reset",
+    clear: "Reset",
     frameToggle: "Browser Frame",
-    copyClipboard: "Copy Image",
-    copiedClipboard: "Copied to Clipboard!",
-    downloadPng: "PNG",
-    downloadJpg: "JPG",
-    downloadWebp: "WebP",
-    exportPdfSingle: "PDF (Fit)",
-    exportPdfMulti: "PDF (A4 Pages)",
-    printImg: "Print",
-    historyTitle: "Local History (100% Private)",
-    historyEmpty: "No saved captures yet.",
+    copyImg: "Copy",
+    copiedToast: "Copied to clipboard in full quality!",
+    exportPng: "PNG",
+    exportJpg: "JPG",
+    exportWebp: "WebP",
+    exportPdfFit: "PDF (Fit)",
+    exportPdfA4: "PDF (A4)",
+    printBtn: "Print",
+    historyTitle: "Recent Captures",
     clearHistory: "Clear All",
+    emptyHistory: "No captures saved yet.",
+    multiTabBadge: "Multi-Tab PDF",
+    tabsCountSuffix: "tabs ready",
+    readyStatus: "Full Quality Ready",
     deleteItem: "Delete",
     enterTextPrompt: "Enter annotation text:",
-    privacyNote: "100% Offline & Private • Stored locally in your browser",
-    madeBy: "Crafted by"
+    defaultTextSample: "Note",
+
+    // Built-in Guide Modal
+    guideTitle: "iShot Quick Guide",
+    guideSubtitle: "Everything you can do without leaving your browser",
+    guideItems: [
+      {
+        title: "Smart Element Snap & Crop (Alt+S)",
+        desc: "Hover over any card, button, or section on a webpage to snap to it automatically, or drag freely with a 4× pixel magnifier."
+      },
+      {
+        title: "Instant Copy & Live Browser Frame",
+        desc: "Press Enter or click Copy in the floating bar to paste straight into Telegram, WhatsApp, or Docs. Toggle Browser Frame anytime to wrap shots in a clean window."
+      },
+      {
+        title: "Full Scrolling Page (Alt+F)",
+        desc: "Automatically scrolls long articles or storefronts, hides sticky top headers so they never repeat, and stitches everything seamlessly."
+      },
+      {
+        title: "3-Second Delay & Right-Click Menu",
+        desc: "Use Delayed Shot to capture hover menus and dropdowns, or right-click anywhere on a page to access all iShot tools directly."
+      },
+      {
+        title: "All Open Tabs → PDF & Studio Editor",
+        desc: "Combine all open browser tabs into a single multi-page PDF, or annotate with arrows, numbered steps, blur redaction, and crisp exports."
+      }
+    ],
+    guidePrivacyTitle: "100% Offline & Private",
+    guidePrivacyDesc: "All screenshots and history stay strictly inside your browser's local storage. Nothing is ever uploaded to any server.",
+    guideClose: "Got It"
   },
   fa: {
     dir: "rtl",
-    langLabel: "EN",
-    langTooltip: "Switch language to English",
-    tagline: "استودیو هوشمند اسکرین‌شات و PDF",
-    captureArea: "انتخاب بخش / المان هوشمند",
-    captureAreaSub: "کادر بکشید یا روی بلوک کلیک کنید • Alt+S",
-    captureFull: "اسکرین‌شات تمام‌صفحه",
-    captureFullSub: "اسکرول خودکار و حذف هدر شناور • Alt+F",
-    captureVisible: "بخش قابل مشاهده",
-    captureVisibleSub: "عکسبرداری فوری از نمای فعلی • Alt+V",
-    captureDelay: "شات با تأخیر ۳ ثانیه",
-    captureDelaySub: "مناسب منوهای بازشو و تولتیپ‌ها",
-    captureTabs: "تمام تب‌های باز ← PDF",
-    captureTabsSub: "تجمیع همه تب‌ها در یک فایل",
-    openHistory: "ویرایشگر و تاریخچه آفلاین",
-    restrictedPage: "امکان عکسبرداری از صفحات داخلی کروم وجود ندارد.",
-    capturingFull: "در حال اسکرول و عکسبرداری...",
-    capturingTabs: "در حال عکسبرداری از تب‌ها...",
-    // Selector overlay
-    selHint: "روی یک المان کلیک کنید یا با موس کادر بکشید • Enter: کپی • Esc: لغو",
-    btnCopy: "کپی",
-    btnCopied: "کپی شد!",
-    btnFrame: "قاب",
-    btnEdit: "ویرایش",
-    btnSave: "ذخیره",
-    btnCancel: "لغو",
-    delayCountdown: "عکسبرداری تا",
+    langBtn: "EN",
+    langBtnTitle: "Switch to English",
+    versionBadge: "نسخه ۱.۱",
+    subtitle: "اسکرین‌شات هوشمند و خروجی PDF",
+    guideBtn: "راهنما",
+    guideBtnTitle: "آموزش قابلیت‌ها و میانبرها",
+    areaTitle: "انتخاب بخش / المان هوشمند",
+    areaDesc: "کادر بکشید یا روی هر بخش کلیک کنید • Alt+S",
+    fullTitle: "اسکرین‌شات تمام‌صفحه",
+    fullDesc: "اسکرول خودکار و حذف هدرهای چسبان • Alt+F",
+    visibleTitle: "بخش قابل مشاهده",
+    visibleDesc: "عکسبرداری فوری از نمای فعلی صفحه • Alt+V",
+    delayTitle: "شات با تأخیر ۳ ثانیه",
+    delayDesc: "مناسب منوهای بازشو و تولتیپ‌ها",
+    tabsPdfTitle: "تمام تب‌های باز ← PDF",
+    tabsPdfDesc: "تجمیع تب‌های باز در یک فایل PDF",
+    editorBtn: "ویرایشگر و تاریخچه آفلاین",
+    madeByPrefix: "ساخته شده توسط",
+    brandName: "iMonZ",
+    capturingFull: "در حال اسکرول و ثبت تمام صفحه...",
+    capturingTabs: "در حال ثبت تب‌های باز...",
+    countdownText: "ثبت تصویر تا",
+    seconds: "ثانیه",
+    restrictedPage: "صفحات سیستمی مرورگر قابل ثبت نیستند. یک وب‌سایت معمولی باز کنید.",
+
+    // Context Menu
+    ctxParent: "iShot — اسکرین‌شات هوشمند",
+    ctxArea: "انتخاب بخش / المان هوشمند (Alt+S)",
+    ctxFull: "اسکرین‌شات تمام‌صفحه (Alt+F)",
+    ctxVisible: "بخش قابل مشاهده (Alt+V)",
+    ctxDelay: "شات با تأخیر ۳ ثانیه",
+    ctxTabsPdf: "تبدیل تمام تب‌های باز به PDF",
+    ctxEditor: "باز کردن ویرایشگر و تاریخچه",
+
+    // Selector Overlay
+    selHint: "روی هر بخش کلیک کنید یا کادر بکشید • کلید Esc برای لغو",
+    selCopy: "کپی",
+    selCopied: "کپی شد!",
+    selFrame: "قاب مرورگر",
+    selEdit: "ویرایش",
+    selSave: "ذخیره PNG",
+    selCancel: "انصراف",
+
     // Editor
-    editorTitle: "استودیو iShot",
+    editorAppTitle: "ویرایشگر iShot",
     toolRect: "کادر",
     toolArrow: "فلش",
-    toolPen: "قلم",
-    toolBlur: "تار کردن (سانسور)",
-    toolStep: "شماره‌گذاری",
+    toolPen: "قلم آزاد",
+    toolBlur: "محو / سانسور",
+    toolStep: "شماره‌گذار",
     toolText: "متن",
+    colorLabel: "رنگ",
+    sizeLabel: "ضخامت",
     undo: "بازگشت",
     redo: "تکرار",
-    clearEdits: "بازنشانی",
+    clear: "پاک‌سازی",
     frameToggle: "قاب مرورگر",
-    copyClipboard: "کپی در کلیپ‌بورد",
-    copiedClipboard: "در کلیپ‌بورد کپی شد!",
-    downloadPng: "PNG",
-    downloadJpg: "JPG",
-    downloadWebp: "WebP",
-    exportPdfSingle: "PDF (تک‌صفحه)",
-    exportPdfMulti: "PDF (چندصفحه A4)",
-    printImg: "چاپ",
-    historyTitle: "تاریخچه آفلاین (۱۰۰٪ خصوصی)",
-    historyEmpty: "هنوز اسکرین‌شاتی ذخیره نشده است.",
-    clearHistory: "پاک کردن همه",
+    copyImg: "کپی تصویر",
+    copiedToast: "تصویر با کیفیت اصلی در کلیپ‌بورد کپی شد!",
+    exportPng: "PNG",
+    exportJpg: "JPG",
+    exportWebp: "WebP",
+    exportPdfFit: "PDF هم‌اندازه",
+    exportPdfA4: "PDF کاغذ A4",
+    printBtn: "چاپ",
+    historyTitle: "اسکرین‌شات‌های اخیر",
+    clearHistory: "حذف همه",
+    emptyHistory: "هنوز اسکرین‌شاتی ثبت نشده است.",
+    multiTabBadge: "خروجی چند تب PDF",
+    tabsCountSuffix: "تب آماده خروجی",
+    readyStatus: "کیفیت اصلی آماده",
     deleteItem: "حذف",
     enterTextPrompt: "متن مورد نظر را وارد کنید:",
-    privacyNote: "۱۰۰٪ آفلاین و خصوصی • ذخیره‌سازی فقط روی مرورگر شما",
-    madeBy: "ساخته شده توسط"
+    defaultTextSample: "یادداشت",
+
+    // Built-in Guide Modal
+    guideTitle: "راهنمای سریع iShot",
+    guideSubtitle: "آشنایی با تمام قابلیت‌ها و میانبرهای افزونه",
+    guideItems: [
+      {
+        title: "انتخاب هوشمند المان و کادر دلخواه (Alt+S)",
+        desc: "موس را روی کارت‌ها، دکمه‌ها یا بخش‌های صفحه ببرید تا خودکار تشخیص داده شوند، یا با ذره‌بین ۴ برابری دقیقاً محدوده دلخواه را ببرید."
+      },
+      {
+        title: "کپی فوری و قاب مرورگر در لحظه",
+        desc: "با زدن Enter یا دکمه کپی، تصویر با کیفیت اصلی در کلیپ‌بورد قرار می‌گیرد و مستقیم در تلگرام یا واتساپ پیست می‌شود. با دکمه قاب مرورگر هم در لحظه قاب مدرن اضافه کنید."
+      },
+      {
+        title: "اسکرین‌شات تمام‌صفحه هوشمند (Alt+F)",
+        desc: "صفحات طولانی را به‌صورت خودکار اسکرول می‌کند، منوها و هدرهای چسبان بالا را مخفی می‌کند تا تکرار نشوند و یک تصویر یکپارچه می‌سازد."
+      },
+      {
+        title: "شات با تأخیر ۳ ثانیه و منوی کلیک راست",
+        desc: "برای عکسبرداری از منوهای بازشو از شات با تأخیر استفاده کنید، یا در هر صفحه‌ای راست‌کلیک کنید تا به تمام ابزارهای iShot دسترسی داشته باشید."
+      },
+      {
+        title: "تبدیل تب‌های باز به PDF و ویرایشگر حرفه‌ای",
+        desc: "تمام تب‌های باز را در یک فایل PDF چندصفحه‌ای ادغام کنید یا در ویرایشگر با فلش، شماره‌گذار، ابزار محو کردن اطلاعات حساس و خروجی بدون افت کیفیت کار کنید."
+      }
+    ],
+    guidePrivacyTitle: "۱۰۰٪ آفلاین و کاملاً خصوصی",
+    guidePrivacyDesc: "تمام تصاویر و تاریخچه فقط در حافظه داخلی مرورگر شما ذخیره می‌شوند و هیچ داده‌ای به هیچ سروری ارسال نمی‌شود.",
+    guideClose: "متوجه شدم"
   }
 };
 
-async function getAppLang() {
-  return new Promise((resolve) => {
-    chrome.storage.local.get(["ishot_lang"], (res) => {
-      resolve(res.ishot_lang === "fa" ? "fa" : "en");
-    });
-  });
+async function getSavedLanguage() {
+  try {
+    const res = await chrome.storage.local.get("ishot_lang");
+    if (res && res.ishot_lang && ISHOT_I18N[res.ishot_lang]) {
+      return res.ishot_lang;
+    }
+  } catch (e) {}
+  const ui = (chrome.i18n && chrome.i18n.getUILanguage) ? chrome.i18n.getUILanguage() : "en";
+  return ui.startsWith("fa") ? "fa" : "en";
 }
 
-async function setAppLang(lang) {
-  const clean = lang === "fa" ? "fa" : "en";
-  return new Promise((resolve) => {
-    chrome.storage.local.set({ ishot_lang: clean }, () => resolve(clean));
-  });
+async function setSavedLanguage(lang) {
+  if (!ISHOT_I18N[lang]) return;
+  await chrome.storage.local.set({ ishot_lang: lang });
 }

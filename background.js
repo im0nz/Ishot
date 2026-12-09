@@ -1,83 +1,176 @@
-// iShot Background Service Worker (Manifest V3)
-// Author: imonz | https://imonz.ir
+// iShot Background Service Worker (Manifest V3) — by iMonZ
+importScripts("utils/i18n.js", "utils/storage.js");
 
-const RESTRICTED_PREFIXES = ["chrome://", "chrome-extension://", "edge://", "about:", "view-source:"];
+const CTX_IDS = {
+  PARENT: "ishot-parent",
+  AREA: "ishot-area",
+  FULL: "ishot-full",
+  VISIBLE: "ishot-visible",
+  DELAY: "ishot-delay",
+  TABS_PDF: "ishot-tabs-pdf",
+  EDITOR: "ishot-editor"
+};
 
-function isCapturableUrl(url) {
-  if (!url) return false;
-  return !RESTRICTED_PREFIXES.some((p) => url.startsWith(p));
+let contextMenuLock = Promise.resolve();
+
+function setupContextMenus() {
+  contextMenuLock = contextMenuLock.then(async () => {
+    try {
+      const lang = await getSavedLanguage();
+      const t = ISHOT_I18N[lang] || ISHOT_I18N.en;
+
+      await new Promise((resolve) => chrome.contextMenus.removeAll(resolve));
+
+      chrome.contextMenus.create({
+        id: CTX_IDS.PARENT,
+        title: t.ctxParent,
+        contexts: ["page", "selection", "image", "link"]
+      });
+
+      const items = [
+        { id: CTX_IDS.AREA, title: t.ctxArea },
+        { id: CTX_IDS.FULL, title: t.ctxFull },
+        { id: CTX_IDS.VISIBLE, title: t.ctxVisible },
+        { id: CTX_IDS.DELAY, title: t.ctxDelay },
+        { id: "ishot-sep-1", type: "separator" },
+        { id: CTX_IDS.TABS_PDF, title: t.ctxTabsPdf },
+        { id: CTX_IDS.EDITOR, title: t.ctxEditor }
+      ];
+
+      for (const item of items) {
+        if (item.type === "separator") {
+          chrome.contextMenus.create({
+            id: item.id,
+            parentId: CTX_IDS.PARENT,
+            type: "separator",
+            contexts: ["page", "selection", "image", "link"]
+          });
+        } else {
+          chrome.contextMenus.create({
+            id: item.id,
+            parentId: CTX_IDS.PARENT,
+            title: item.title,
+            contexts: ["page", "selection", "image", "link"]
+          });
+        }
+      }
+    } catch (err) {
+      // Ignore transient registration errors
+    }
+  });
+  return contextMenuLock;
 }
 
-function sleep(ms) {
-  return new Promise((r) => setTimeout(r, ms));
-}
+chrome.runtime.onInstalled.addListener(() => {
+  setupContextMenus();
+});
 
-// Keyboard Shortcuts
-chrome.commands.onCommand.addListener(async (command) => {
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  if (!tab || !isCapturableUrl(tab.url)) return;
+chrome.runtime.onStartup.addListener(() => {
+  setupContextMenus();
+});
 
-  if (command === "capture-area") {
-    await startAreaSelection(tab);
-  } else if (command === "capture-full") {
-    await startFullPageCapture(tab);
-  } else if (command === "capture-visible") {
-    await startVisibleCapture(tab);
+chrome.storage.onChanged.addListener((changes, areaName) => {
+  if (areaName === "local" && changes.ishot_lang) {
+    setupContextMenus();
   }
 });
 
-// Messages from Popup / Content / Editor
+// Handle Right-Click Context Menu Actions
+chrome.contextMenus.onClicked.addListener(async (info, tab) => {
+  const targetTab = tab && tab.id ? tab : await getActiveTab();
+  switch (info.menuItemId) {
+    case CTX_IDS.AREA:
+      if (targetTab) await startAreaSelection(targetTab);
+      break;
+    case CTX_IDS.FULL:
+      if (targetTab) await captureFullScrollingPage(targetTab);
+      break;
+    case CTX_IDS.VISIBLE:
+      if (targetTab) await captureVisibleTabOnly(targetTab);
+      break;
+    case CTX_IDS.DELAY:
+      if (targetTab) {
+        setTimeout(() => captureVisibleTabOnly(targetTab), 3000);
+      }
+      break;
+    case CTX_IDS.TABS_PDF:
+      await captureAllOpenTabsForPdf();
+      break;
+    case CTX_IDS.EDITOR:
+      await openEditorPage();
+      break;
+  }
+});
+
+// Handle Keyboard Shortcuts
+chrome.commands.onCommand.addListener(async (command) => {
+  const tab = await getActiveTab();
+  if (!tab) return;
+  if (command === "capture-area") {
+    await startAreaSelection(tab);
+  } else if (command === "capture-full") {
+    await captureFullScrollingPage(tab);
+  } else if (command === "capture-visible") {
+    await captureVisibleTabOnly(tab);
+  }
+});
+
+// Handle Messages from Popup, Content Script & Editor
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   (async () => {
     try {
       if (msg.action === "start-area") {
-        const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-        if (!tab || !isCapturableUrl(tab.url)) {
+        const tab = await getActiveTab();
+        if (!tab || isRestrictedUrl(tab.url)) {
           sendResponse({ ok: false, error: "restricted" });
           return;
         }
         await startAreaSelection(tab);
         sendResponse({ ok: true });
-      } else if (msg.action === "start-full") {
-        const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-        if (!tab || !isCapturableUrl(tab.url)) {
+      } else if (msg.action === "capture-visible") {
+        const tab = await getActiveTab();
+        if (!tab || isRestrictedUrl(tab.url)) {
           sendResponse({ ok: false, error: "restricted" });
           return;
         }
-        await startFullPageCapture(tab);
+        await captureVisibleTabOnly(tab);
         sendResponse({ ok: true });
-      } else if (msg.action === "start-visible") {
-        const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-        if (!tab || !isCapturableUrl(tab.url)) {
+      } else if (msg.action === "capture-full") {
+        const tab = await getActiveTab();
+        if (!tab || isRestrictedUrl(tab.url)) {
           sendResponse({ ok: false, error: "restricted" });
           return;
         }
-        await startVisibleCapture(tab);
+        await captureFullScrollingPage(tab);
         sendResponse({ ok: true });
-      } else if (msg.action === "start-delay") {
-        const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-        if (!tab || !isCapturableUrl(tab.url)) {
-          sendResponse({ ok: false, error: "restricted" });
-          return;
-        }
-        await startDelayedSelection(tab, msg.seconds || 3);
+      } else if (msg.action === "capture-all-tabs-pdf") {
+        await captureAllOpenTabsForPdf();
         sendResponse({ ok: true });
-      } else if (msg.action === "start-all-tabs") {
-        await captureAllOpenTabs();
+      } else if (msg.action === "open-editor") {
+        await openEditorPage();
         sendResponse({ ok: true });
-      } else if (msg.action === "open-editor-with-data") {
-        await chrome.storage.local.set({
-          ishot_pending: {
-            mode: "single",
-            dataUrl: msg.dataUrl,
-            title: msg.title || "iShot Capture",
-            url: msg.url || "",
-            timestamp: Date.now()
-          }
+      } else if (msg.action === "grab-viewport-for-crop") {
+        const winId = sender.tab ? sender.tab.windowId : null;
+        const dataUrl = await chrome.tabs.captureVisibleTab(winId, { format: "png" });
+        sendResponse({ ok: true, dataUrl });
+      } else if (msg.action === "finalize-capture") {
+        const tab = sender.tab || (await getActiveTab());
+        const cleanLabel = formatCleanSourceLabel(tab ? tab.url : "", msg.mode || "area");
+        const id = await saveCaptureRecord({
+          dataUrl: msg.dataUrl,
+          title: cleanLabel,
+          url: tab ? tab.url : "",
+          mode: msg.mode || "area",
+          width: msg.width || 0,
+          height: msg.height || 0
         });
-        await chrome.tabs.create({ url: chrome.runtime.getURL("editor/editor.html?mode=single") });
+        await chrome.storage.local.set({
+          ishot_active_capture_id: id,
+          ishot_multi_pages: null
+        });
+        await openEditorPage();
         sendResponse({ ok: true });
-      } else if (msg.action === "download-data-url") {
+      } else if (msg.action === "download-direct") {
         await chrome.downloads.download({
           url: msg.dataUrl,
           filename: msg.filename || `iShot_${Date.now()}.png`,
@@ -86,252 +179,288 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         sendResponse({ ok: true });
       }
     } catch (err) {
-      console.error("iShot error:", err);
-      sendResponse({ ok: false, error: String(err) });
+      sendResponse({ ok: false, error: err.message });
     }
   })();
   return true;
 });
 
-async function startAreaSelection(tab) {
-  const screenshotUrl = await chrome.tabs.captureVisibleTab(tab.windowId, { format: "png" });
-  const langRes = await chrome.storage.local.get(["ishot_lang"]);
-  const lang = langRes.ishot_lang === "fa" ? "fa" : "en";
+function formatCleanSourceLabel(url, mode = "capture") {
+  if (url) {
+    try {
+      const u = new URL(url);
+      if (u.hostname) return u.hostname.replace(/^www\./, "");
+    } catch (e) {}
+  }
+  return `iShot (${mode})`;
+}
 
+function isRestrictedUrl(url) {
+  if (!url) return true;
+  return (
+    url.startsWith("chrome://") ||
+    url.startsWith("chrome-extension://") ||
+    url.startsWith("edge://") ||
+    url.startsWith("about:") ||
+    url.startsWith("view-source:") ||
+    url.startsWith("https://chrome.google.com/webstore") ||
+    url.startsWith("https://chromewebstore.google.com")
+  );
+}
+
+async function getActiveTab() {
+  const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
+  return tabs[0] || null;
+}
+
+async function openEditorPage() {
+  const url = chrome.runtime.getURL("editor/editor.html");
+  const existing = await chrome.tabs.query({ url });
+  if (existing && existing.length > 0) {
+    await chrome.tabs.update(existing[0].id, { active: true });
+    await chrome.tabs.reload(existing[0].id);
+  } else {
+    await chrome.tabs.create({ url });
+  }
+}
+
+async function startAreaSelection(tab) {
+  if (!tab || isRestrictedUrl(tab.url)) return;
+  const lang = await getSavedLanguage();
   await chrome.scripting.insertCSS({
     target: { tabId: tab.id },
     files: ["content/selector.css"]
   });
-
   await chrome.scripting.executeScript({
     target: { tabId: tab.id },
-    files: ["content/selector.js"]
+    files: ["utils/i18n.js", "utils/frame-renderer.js", "content/selector.js"]
   });
-
-  await chrome.tabs.sendMessage(tab.id, {
-    action: "init-selector",
-    screenshotUrl,
-    pageTitle: tab.title || "Web Page",
-    pageUrl: tab.url || "",
-    lang
-  });
+  await chrome.tabs.sendMessage(tab.id, { action: "init-selector", lang });
 }
 
-async function startDelayedSelection(tab, seconds = 3) {
-  const langRes = await chrome.storage.local.get(["ishot_lang"]);
-  const lang = langRes.ishot_lang === "fa" ? "fa" : "en";
-  const label = lang === "fa" ? "عکسبرداری تا" : "Capturing in";
-
-  await chrome.scripting.executeScript({
-    target: { tabId: tab.id },
-    func: (secs, textLabel) => {
-      return new Promise((resolve) => {
-        const existing = document.getElementById("ishot-delay-badge");
-        if (existing) existing.remove();
-
-        const badge = document.createElement("div");
-        badge.id = "ishot-delay-badge";
-        Object.assign(badge.style, {
-          position: "fixed",
-          bottom: "24px",
-          right: "24px",
-          zIndex: "2147483647",
-          background: "rgba(15, 23, 42, 0.94)",
-          color: "#f8fafc",
-          border: "1px solid rgba(56, 189, 248, 0.5)",
-          borderRadius: "14px",
-          padding: "12px 18px",
-          fontFamily: "system-ui, -apple-system, sans-serif",
-          fontSize: "14px",
-          fontWeight: "600",
-          boxShadow: "0 12px 30px rgba(0,0,0,0.45)",
-          display: "flex",
-          alignItems: "center",
-          gap: "10px"
-        });
-
-        let left = secs;
-        badge.innerHTML = `<span style="width:10px;height:10px;border-radius:50%;background:#38bdf8;display:inline-block;"></span><span>${textLabel} <strong style="color:#38bdf8;font-size:17px;">${left}s</strong></span>`;
-        document.documentElement.appendChild(badge);
-
-        const timer = setInterval(() => {
-          left -= 1;
-          if (left <= 0) {
-            clearInterval(timer);
-            badge.remove();
-            requestAnimationFrame(() => requestAnimationFrame(resolve));
-          } else {
-            badge.innerHTML = `<span style="width:10px;height:10px;border-radius:50%;background:#38bdf8;display:inline-block;"></span><span>${textLabel} <strong style="color:#38bdf8;font-size:17px;">${left}s</strong></span>`;
-          }
-        }, 1000);
-      });
-    },
-    args: [seconds, label]
-  });
-
-  await startAreaSelection(tab);
-}
-
-async function startVisibleCapture(tab) {
+async function captureVisibleTabOnly(tab) {
+  if (!tab || isRestrictedUrl(tab.url)) return;
+  await sleep(140);
   const dataUrl = await chrome.tabs.captureVisibleTab(tab.windowId, { format: "png" });
-  await chrome.storage.local.set({
-    ishot_pending: {
-      mode: "single",
-      dataUrl,
-      title: tab.title || "Visible Capture",
-      url: tab.url || "",
-      timestamp: Date.now()
-    }
+  const dims = await getImageDimensionsFromDataUrl(dataUrl);
+  const cleanLabel = formatCleanSourceLabel(tab.url, "visible");
+  const id = await saveCaptureRecord({
+    dataUrl,
+    title: cleanLabel,
+    url: tab.url || "",
+    mode: "visible",
+    width: dims.width,
+    height: dims.height
   });
-  await chrome.tabs.create({ url: chrome.runtime.getURL("editor/editor.html?mode=single") });
+  await chrome.storage.local.set({
+    ishot_active_capture_id: id,
+    ishot_multi_pages: null
+  });
+  await openEditorPage();
 }
 
-async function startFullPageCapture(tab) {
-  // Prepare page: measure dimensions, save scroll, detect sticky/fixed elements
-  const [{ result: meta }] = await chrome.scripting.executeScript({
+async function captureFullScrollingPage(tab) {
+  if (!tab || isRestrictedUrl(tab.url)) return;
+
+  const [{ result: metrics }] = await chrome.scripting.executeScript({
     target: { tabId: tab.id },
     func: () => {
-      window.__ishotOrigScroll = { x: window.scrollX, y: window.scrollY };
-      window.__ishotOrigOverflow = document.documentElement.style.overflow;
-      document.documentElement.style.scrollBehavior = "auto";
-
-      // Identify fixed/sticky elements
-      const fixedEls = [];
-      const all = document.querySelectorAll("*");
-      for (const el of all) {
-        const st = getComputedStyle(el);
-        if ((st.position === "fixed" || st.position === "sticky") && st.display !== "none" && st.visibility !== "hidden") {
-          fixedEls.push(el);
-        }
-      }
-      window.__ishotFixedEls = fixedEls;
-
-      const body = document.body;
-      const html = document.documentElement;
-      const totalWidth = Math.max(html.clientWidth, html.scrollWidth, body ? body.scrollWidth : 0);
-      const totalHeight = Math.min(
-        25000, // safe canvas height cap
-        Math.max(html.clientHeight, html.scrollHeight, body ? body.scrollHeight : 0)
+      const origX = window.scrollX;
+      const origY = window.scrollY;
+      const dpr = window.devicePixelRatio || 1;
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const fullH = Math.max(
+        document.body ? document.body.scrollHeight : 0,
+        document.documentElement ? document.documentElement.scrollHeight : 0,
+        vh
       );
-
-      return {
-        totalWidth,
-        totalHeight,
-        viewportWidth: window.innerWidth,
-        viewportHeight: window.innerHeight,
-        dpr: window.devicePixelRatio || 1
-      };
+      return { origX, origY, dpr, vw, vh, fullH };
     }
   });
 
+  const maxTotalHeight = Math.min(metrics.fullH, 24000);
   const slices = [];
-  const stepY = meta.viewportHeight;
-  let currentY = 0;
-  let index = 0;
+  let y = 0;
 
-  while (currentY < meta.totalHeight) {
-    // Scroll & hide sticky headers after the first slice
-    const [{ result: actualY }] = await chrome.scripting.executeScript({
+  while (y < maxTotalHeight) {
+    const isFirst = y === 0;
+    await chrome.scripting.executeScript({
       target: { tabId: tab.id },
-      func: (targetY, hideFixed) => {
-        if (window.__ishotFixedEls) {
-          for (const el of window.__ishotFixedEls) {
-            if (hideFixed) {
-              if (!el.dataset.ishotPrevVis) {
-                el.dataset.ishotPrevVis = el.style.visibility || "__empty__";
-              }
-              el.style.setProperty("visibility", "hidden", "important");
+      args: [y, isFirst],
+      func: (scrollY, firstPass) => {
+        window.scrollTo(0, scrollY);
+        if (!firstPass) {
+          document.querySelectorAll("*").forEach((el) => {
+            const st = window.getComputedStyle(el);
+            if (
+              (st.position === "fixed" || st.position === "sticky") &&
+              el.offsetHeight > 0 &&
+              el.offsetHeight < window.innerHeight * 0.45 &&
+              !el.dataset.ishotHidden
+            ) {
+              el.dataset.ishotHidden = "1";
+              el.dataset.ishotPrevVis = el.style.visibility || "";
+              el.style.visibility = "hidden";
             }
-          }
+          });
         }
-        window.scrollTo(0, targetY);
-        return window.scrollY;
-      },
-      args: [currentY, index > 0]
+      }
     });
 
-    // Respect Chrome captureVisibleTab rate limit (~2 calls/sec max) + lazy-load settle
-    await sleep(550);
+    await sleep(340);
+
+    const [{ result: actualPos }] = await chrome.scripting.executeScript({
+      target: { tabId: tab.id },
+      func: () => ({ scrollY: window.scrollY, vh: window.innerHeight, vw: window.innerWidth })
+    });
 
     const dataUrl = await chrome.tabs.captureVisibleTab(tab.windowId, { format: "png" });
     slices.push({
-      y: actualY,
-      dataUrl
+      dataUrl,
+      scrollY: actualPos.scrollY,
+      vh: actualPos.vh,
+      vw: actualPos.vw
     });
 
-    if (actualY + stepY >= meta.totalHeight) break;
-    currentY += stepY;
-    index++;
-    if (index > 35) break; // safety guard
+    if (actualPos.scrollY + actualPos.vh >= maxTotalHeight - 2) {
+      break;
+    }
+    const nextY = actualPos.scrollY + actualPos.vh;
+    if (nextY <= y) break;
+    y = nextY;
   }
 
-  // Restore scroll and fixed elements
+  // Restore scroll and sticky/fixed headers
   await chrome.scripting.executeScript({
     target: { tabId: tab.id },
-    func: () => {
-      if (window.__ishotFixedEls) {
-        for (const el of window.__ishotFixedEls) {
-          const prev = el.dataset.ishotPrevVis;
-          if (prev === "__empty__") {
-            el.style.removeProperty("visibility");
-          } else if (prev) {
-            el.style.visibility = prev;
-          }
-          delete el.dataset.ishotPrevVis;
-        }
-        delete window.__ishotFixedEls;
-      }
-      if (window.__ishotOrigScroll) {
-        window.scrollTo(window.__ishotOrigScroll.x, window.__ishotOrigScroll.y);
-        delete window.__ishotOrigScroll;
-      }
+    args: [metrics.origX, metrics.origY],
+    func: (ox, oy) => {
+      document.querySelectorAll("[data-ishot-hidden='1']").forEach((el) => {
+        el.style.visibility = el.dataset.ishotPrevVis || "";
+        delete el.dataset.ishotHidden;
+        delete el.dataset.ishotPrevVis;
+      });
+      window.scrollTo(ox, oy);
     }
+  });
+
+  const stitchedDataUrl = await stitchSlicesInOffscreenCanvas(slices, metrics.dpr, maxTotalHeight);
+  const dims = await getImageDimensionsFromDataUrl(stitchedDataUrl);
+  const cleanLabel = formatCleanSourceLabel(tab.url, "full");
+
+  const id = await saveCaptureRecord({
+    dataUrl: stitchedDataUrl,
+    title: cleanLabel,
+    url: tab.url || "",
+    mode: "full",
+    width: dims.width,
+    height: dims.height
   });
 
   await chrome.storage.local.set({
-    ishot_pending: {
-      mode: "stitch",
-      meta,
-      slices,
-      title: tab.title || "Full Page Capture",
-      url: tab.url || "",
-      timestamp: Date.now()
-    }
+    ishot_active_capture_id: id,
+    ishot_multi_pages: null
   });
 
-  await chrome.tabs.create({ url: chrome.runtime.getURL("editor/editor.html?mode=stitch") });
+  await openEditorPage();
 }
 
-async function captureAllOpenTabs() {
+async function stitchSlicesInOffscreenCanvas(slices, dpr, totalCssHeight) {
+  if (slices.length === 1) return slices[0].dataUrl;
+
+  const firstBitmap = await dataUrlToImageBitmap(slices[0].dataUrl);
+  const canvasW = firstBitmap.width;
+  const scale = canvasW / slices[0].vw;
+  const canvasH = Math.round(totalCssHeight * scale);
+
+  const canvas = new OffscreenCanvas(canvasW, canvasH);
+  const ctx = canvas.getContext("2d");
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
+  ctx.fillStyle = "#FFFFFF";
+  ctx.fillRect(0, 0, canvasW, canvasH);
+
+  for (let i = 0; i < slices.length; i++) {
+    const sl = slices[i];
+    const bmp = i === 0 ? firstBitmap : await dataUrlToImageBitmap(sl.dataUrl);
+    const destY = Math.round(sl.scrollY * scale);
+    ctx.drawImage(bmp, 0, destY);
+    bmp.close();
+  }
+
+  const blob = await canvas.convertToBlob({ type: "image/png" });
+  return await blobToDataUrl(blob);
+}
+
+async function captureAllOpenTabsForPdf() {
   const tabs = await chrome.tabs.query({ currentWindow: true });
-  const validTabs = tabs.filter((t) => isCapturableUrl(t.url));
-  const [originalTab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  const validTabs = tabs.filter((t) => !isRestrictedUrl(t.url));
+  if (validTabs.length === 0) return;
 
-  const items = [];
+  const originalActive = validTabs.find((t) => t.active) || validTabs[0];
+  const pages = [];
+
   for (const t of validTabs) {
-    await chrome.tabs.update(t.id, { active: true });
-    await sleep(550);
-    const dataUrl = await chrome.tabs.captureVisibleTab(t.windowId, { format: "png" });
-    items.push({
-      dataUrl,
-      title: t.title || "Tab",
-      url: t.url || ""
+    try {
+      await chrome.tabs.update(t.id, { active: true });
+      await sleep(380);
+      const dataUrl = await chrome.tabs.captureVisibleTab(t.windowId, { format: "png" });
+      pages.push({
+        dataUrl,
+        title: formatCleanSourceLabel(t.url, "tab"),
+        url: t.url || ""
+      });
+    } catch (e) {}
+  }
+
+  if (originalActive) {
+    try {
+      await chrome.tabs.update(originalActive.id, { active: true });
+    } catch (e) {}
+  }
+
+  if (pages.length > 0) {
+    const firstDims = await getImageDimensionsFromDataUrl(pages[0].dataUrl);
+    const id = await saveCaptureRecord({
+      dataUrl: pages[0].dataUrl,
+      title: `${pages.length} Tabs • PDF`,
+      url: pages[0].url,
+      mode: "tabs-pdf",
+      width: firstDims.width,
+      height: firstDims.height
     });
-  }
 
-  if (originalTab) {
-    await chrome.tabs.update(originalTab.id, { active: true });
-  }
+    await chrome.storage.local.set({
+      ishot_active_capture_id: id,
+      ishot_multi_pages: pages
+    });
 
-  await chrome.storage.local.set({
-    ishot_pending: {
-      mode: "batch",
-      items,
-      title: `All Tabs (${items.length})`,
-      url: "",
-      timestamp: Date.now()
-    }
+    await openEditorPage();
+  }
+}
+
+async function getImageDimensionsFromDataUrl(dataUrl) {
+  const bmp = await dataUrlToImageBitmap(dataUrl);
+  const dims = { width: bmp.width, height: bmp.height };
+  bmp.close();
+  return dims;
+}
+
+async function dataUrlToImageBitmap(dataUrl) {
+  const res = await fetch(dataUrl);
+  const blob = await res.blob();
+  return await createImageBitmap(blob);
+}
+
+function blobToDataUrl(blob) {
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onloadend = () => resolve(reader.result);
+    reader.readAsDataURL(blob);
   });
+}
 
-  await chrome.tabs.create({ url: chrome.runtime.getURL("editor/editor.html?mode=batch") });
+function sleep(ms) {
+  return new Promise((r) => setTimeout(r, ms));
 }
