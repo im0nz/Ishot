@@ -1,0 +1,190 @@
+#ishot-overlay-root {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483647;
+  cursor: crosshair;
+  user-select: none;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Tahoma, sans-serif;
+}
+
+#ishot-overlay-root[dir="rtl"] {
+  font-family: "Vazirmatn", "Yekan", "Segoe UI", Tahoma, sans-serif;
+}
+
+#ishot-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(2, 6, 23, 0.42);
+  pointer-events: none;
+}
+
+#ishot-hint-pill {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(15, 23, 42, 0.94);
+  color: #f8fafc;
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  border-radius: 999px;
+  padding: 8px 18px;
+  font-size: 12.5px;
+  font-weight: 500;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+  z-index: 2147483647;
+  white-space: nowrap;
+}
+
+#ishot-selection-box {
+  position: fixed;
+  border: 2px solid #38bdf8;
+  background: rgba(56, 189, 248, 0.08);
+  box-shadow: 0 0 0 9999px rgba(2, 6, 23, 0.48), 0 0 20px rgba(56, 189, 248, 0.35);
+  border-radius: 4px;
+  pointer-events: none;
+  display: none;
+  z-index: 2147483647;
+}
+
+#ishot-selection-box.locked {
+  border-style: solid;
+  border-color: #22d3ee;
+  background: transparent;
+}
+
+#ishot-dim-badge {
+  position: fixed;
+  background: #0f172a;
+  color: #38bdf8;
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  border-radius: 6px;
+  padding: 3px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  pointer-events: none;
+  display: none;
+  z-index: 2147483647;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+
+#ishot-loupe {
+  position: fixed;
+  width: 116px;
+  height: 116px;
+  border-radius: 50%;
+  border: 2px solid #38bdf8;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+  display: none;
+  z-index: 2147483647;
+  background: #0f172a;
+}
+
+#ishot-preview-frame-wrap {
+  position: fixed;
+  display: none;
+  pointer-events: none;
+  z-index: 2147483646;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(148, 163, 184, 0.28);
+  background: #1e293b;
+}
+
+#ishot-preview-frame-bar {
+  height: 32px;
+  background: linear-gradient(180deg, #1e293b, #0f172a);
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  gap: 8px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+.ishot-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.ishot-dot.r { background: #ef4444; }
+.ishot-dot.y { background: #f59e0b; }
+.ishot-dot.g { background: #10b981; }
+
+.ishot-url-pill {
+  margin-left: 8px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  color: #cbd5e1;
+  font-size: 11px;
+  padding: 2px 10px;
+  border-radius: 6px;
+  max-width: 280px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#ishot-floating-bar {
+  position: fixed;
+  display: none;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  background: rgba(15, 23, 42, 0.96);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  border-radius: 12px;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.55);
+  z-index: 2147483647;
+  cursor: default;
+}
+
+.ishot-fb-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 11px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  background: rgba(30, 41, 59, 0.9);
+  color: #f8fafc;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.ishot-fb-btn:hover {
+  border-color: #38bdf8;
+  background: rgba(56, 189, 248, 0.18);
+}
+
+.ishot-fb-btn.primary {
+  background: #0284c7;
+  border-color: #38bdf8;
+  color: #ffffff;
+}
+
+.ishot-fb-btn.primary:hover {
+  background: #0369a1;
+}
+
+.ishot-fb-btn.success {
+  background: #059669;
+  border-color: #34d399;
+  color: #ffffff;
+}
+
+.ishot-fb-btn.active {
+  background: rgba(56, 189, 248, 0.25);
+  border-color: #38bdf8;
+  color: #38bdf8;
+}
+
+.ishot-fb-btn.danger:hover {
+  background: rgba(239, 68, 68, 0.22);
+  border-color: #f87171;
+  color: #fecaca;
+}

@@ -1,0 +1,10 @@
+{
+  "extName": {
+    "message": "iShot - Smart Screenshot & PDF Capture",
+    "description": "Extension name"
+  },
+  "extDescription": {
+    "message": "Fast, private screenshot tool by imonz. Capture full pages, smart elements, or areas, toggle browser frames live, copy to clipboard, and export PDF.",
+    "description": "Extension description"
+  }
+}

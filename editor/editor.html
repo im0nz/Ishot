@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>iShot Studio — by imonz</title>
+  <link rel="stylesheet" href="editor.css" />
+</head>
+<body>
+  <div class="studio">
+    <!-- Top Toolbar -->
+    <header class="topbar">
+      <div class="tb-left">
+        <img src="../icons/icon32.png" alt="iShot" class="logo" />
+        <div>
+          <span class="brand-name" data-i18n="editorTitle">iShot Studio</span>
+          <span class="brand-sub" id="docTitle">Capture</span>
+        </div>
+      </div>
+
+      <!-- Annotation Tools -->
+      <div class="tb-tools" id="toolGroup">
+        <button class="tool-btn active" data-tool="rect" data-i18n-title="toolRect" title="Rectangle">▭</button>
+        <button class="tool-btn" data-tool="arrow" data-i18n-title="toolArrow" title="Arrow">↗</button>
+        <button class="tool-btn" data-tool="pen" data-i18n-title="toolPen" title="Pen">✎</button>
+        <button class="tool-btn" data-tool="blur" data-i18n-title="toolBlur" title="Blur / Redact">▒</button>
+        <button class="tool-btn" data-tool="step" data-i18n-title="toolStep" title="Step Badge">①</button>
+        <button class="tool-btn" data-tool="text" data-i18n-title="toolText" title="Text">T</button>
+
+        <span class="sep"></span>
+
+        <input type="color" id="colorPicker" value="#ef4444" title="Color" />
+        <select id="strokeWidth" title="Size">
+          <option value="2">2px</option>
+          <option value="4" selected>4px</option>
+          <option value="7">7px</option>
+        </select>
+
+        <span class="sep"></span>
+
+        <button class="tool-btn" id="btnUndo" data-i18n-title="undo" title="Undo">↶</button>
+        <button class="tool-btn" id="btnRedo" data-i18n-title="redo" title="Redo">↷</button>
+        <button class="tool-btn" id="btnReset" data-i18n-title="clearEdits" title="Reset">⟲</button>
+
+        <span class="sep"></span>
+
+        <button class="frame-btn" id="btnToggleFrame">
+          <span>🖼️</span>
+          <span data-i18n="frameToggle">Browser Frame</span>
+        </button>
+      </div>
+
+      <!-- Export Actions -->
+      <div class="tb-right">
+        <button class="export-btn primary" id="btnCopy">
+          <span>📋</span>
+          <span data-i18n="copyClipboard">Copy Image</span>
+        </button>
+        <button class="export-btn" id="btnPng" data-i18n="downloadPng">PNG</button>
+        <button class="export-btn" id="btnJpg" data-i18n="downloadJpg">JPG</button>
+        <button class="export-btn" id="btnWebp" data-i18n="downloadWebp">WebP</button>
+        <button class="export-btn accent" id="btnPdfFit" data-i18n="exportPdfSingle">PDF (Fit)</button>
+        <button class="export-btn accent" id="btnPdfA4" data-i18n="exportPdfMulti">PDF (A4 Pages)</button>
+        <button class="export-btn" id="btnPrint" data-i18n="printImg">Print</button>
+        <button class="lang-btn" id="langToggle">فا</button>
+      </div>
+    </header>
+
+    <!-- Batch Tabs Strip (shown when capturing All Open Tabs) -->
+    <div id="batchStrip" class="batch-strip hidden"></div>
+
+    <!-- Main Workspace -->
+    <div class="workspace">
+      <div class="canvas-stage" id="canvasStage">
+        <canvas id="mainCanvas"></canvas>
+      </div>
+
+      <!-- Offline Private History Sidebar -->
+      <aside class="history-panel">
+        <div class="hp-header">
+          <h2 data-i18n="historyTitle">Local History (100% Private)</h2>
+          <button id="btnClearHistory" class="clear-btn" data-i18n="clearHistory">Clear All</button>
+        </div>
+        <p class="hp-note" data-i18n="privacyNote">100% Offline &amp; Private • Stored locally in your browser</p>
+        <div id="historyList" class="history-list"></div>
+        <div class="hp-footer">
+          <span data-i18n="madeBy">Crafted by</span>
+          <a href="https://imonz.ir" target="_blank" rel="noopener">imonz • imonz.ir</a>
+        </div>
+      </aside>
+    </div>
+
+    <div id="toast" class="toast hidden"></div>
+  </div>
+
+  <script src="../utils/i18n.js"></script>
+  <script src="../utils/storage.js"></script>
+  <script src="../utils/pdf-builder.js"></script>
+  <script src="editor.js"></script>
+</body>
+</html>

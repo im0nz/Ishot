@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>iShot by imonz</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <div class="brand">
+        <img src="../icons/icon32.png" alt="iShot" class="logo" />
+        <div>
+          <div class="title-row">
+            <h1>iShot</h1>
+            <span class="badge">v1.0</span>
+          </div>
+          <p id="tagline" class="subtitle">Smart Screenshot &amp; PDF Studio</p>
+        </div>
+      </div>
+      <button id="langToggle" class="lang-btn" title="تغییر زبان به فارسی">فا</button>
+    </header>
+
+    <div id="statusBanner" class="status hidden"></div>
+
+    <main class="actions">
+      <button id="btnArea" class="action-card primary">
+        <div class="icon-wrap">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M4 8V4h4M20 8V4h-4M4 16v4h4M20 16v4h-4"/>
+            <rect x="8" y="8" width="8" height="8" rx="1"/>
+          </svg>
+        </div>
+        <div class="text-wrap">
+          <span class="act-title" data-i18n="captureArea">Select Area / Smart Element</span>
+          <span class="act-sub" data-i18n="captureAreaSub">Drag box or click any page block • Alt+S</span>
+        </div>
+      </button>
+
+      <button id="btnFull" class="action-card">
+        <div class="icon-wrap">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="5" y="2" width="14" height="20" rx="2"/>
+            <path d="M9 7h6M9 12h6M9 17h4"/>
+          </svg>
+        </div>
+        <div class="text-wrap">
+          <span class="act-title" data-i18n="captureFull">Full Scrolling Page</span>
+          <span class="act-sub" data-i18n="captureFullSub">Auto-scroll &amp; hide sticky headers • Alt+F</span>
+        </div>
+      </button>
+
+      <button id="btnVisible" class="action-card">
+        <div class="icon-wrap">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="4" width="18" height="16" rx="2"/>
+            <circle cx="12" cy="12" r="3"/>
+          </svg>
+        </div>
+        <div class="text-wrap">
+          <span class="act-title" data-i18n="captureVisible">Visible Area</span>
+          <span class="act-sub" data-i18n="captureVisibleSub">Instant viewport snapshot • Alt+V</span>
+        </div>
+      </button>
+
+      <div class="grid-2">
+        <button id="btnDelay" class="action-card compact">
+          <div class="icon-wrap">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="13" r="8"/>
+              <path d="M12 9v4l2.5 1.5M9 2h6"/>
+            </svg>
+          </div>
+          <div class="text-wrap">
+            <span class="act-title" data-i18n="captureDelay">Delayed (3s)</span>
+            <span class="act-sub" data-i18n="captureDelaySub">Menus &amp; tooltips</span>
+          </div>
+        </button>
+
+        <button id="btnTabs" class="action-card compact">
+          <div class="icon-wrap">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="4" y="4" width="12" height="14" rx="2"/>
+              <path d="M8 2h10a2 2 0 0 1 2 2v12"/>
+            </svg>
+          </div>
+          <div class="text-wrap">
+            <span class="act-title" data-i18n="captureTabs">All Tabs → PDF</span>
+            <span class="act-sub" data-i18n="captureTabsSub">Batch export</span>
+          </div>
+        </button>
+      </div>
+    </main>
+
+    <footer class="footer">
+      <button id="btnHistory" class="history-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/>
+          <path d="M3 3v5h5M12 7v5l3 2"/>
+        </svg>
+        <span data-i18n="openHistory">Editor &amp; Capture History</span>
+      </button>
+      <div class="credits">
+        <span data-i18n="madeBy">Crafted by</span>
+        <a href="https://imonz.ir" target="_blank" rel="noopener">imonz (imonz.ir)</a>
+      </div>
+    </footer>
+  </div>
+
+  <script src="../utils/i18n.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>
