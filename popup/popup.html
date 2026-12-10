@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>iShot</title>
+  <link rel="stylesheet" href="../fonts/vazirmatn.css" />
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="popup-shell" id="app-root">
+    <!-- Top Header -->
+    <header class="popup-header">
+      <div class="brand">
+        <img src="../icons/icon.svg" alt="iShot" class="brand-logo" />
+        <div class="brand-meta">
+          <div class="brand-title-row">
+            <span class="brand-name">iShot</span>
+            <span class="version-pill" id="version-badge">v1.3.1</span>
+          </div>
+          <p class="brand-sub" id="subtitle">Smart Screenshot & PDF Capture</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button class="pill-btn guide-trigger" id="guide-btn" title="Guide">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/>
+          </svg>
+          <span id="guide-btn-label">Guide</span>
+        </button>
+        <button class="pill-btn lang-btn" id="lang-toggle" title="Switch Language">فا</button>
+      </div>
+    </header>
+
+    <!-- Shortcut Warning Banner (only shown if browser left a shortcut unassigned) -->
+    <div class="shortcut-alert" id="shortcut-alert" hidden>
+      <span id="shortcut-alert-text"></span>
+      <button class="shortcut-fix-btn" id="btn-fix-shortcuts">Fix</button>
+    </div>
+
+    <!-- Status / Countdown Banner -->
+    <div class="status-banner" id="status-banner" hidden>
+      <span class="pulse-dot"></span>
+      <span id="status-text"></span>
+    </div>
+
+    <!-- Capture Actions -->
+    <main class="actions-list">
+      <button class="action-card primary-card" id="btn-area">
+        <div class="action-icon-wrap">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <path d="M4 8V6a2 2 0 0 1 2-2h2"/><path d="M4 16v2a2 2 0 0 0 2 2h2"/><path d="M16 4h2a2 2 0 0 1 2 2v2"/><path d="M16 20h2a2 2 0 0 0 2-2v-2"/>
+            <rect x="8" y="8" width="8" height="8" rx="1.5"/>
+          </svg>
+        </div>
+        <div class="action-copy">
+          <span class="action-title" id="area-title">Select Area / Smart Element</span>
+          <span class="action-desc" id="area-desc">Drag to crop or click any page block • Alt+S</span>
+        </div>
+      </button>
+
+      <button class="action-card" id="btn-full">
+        <div class="action-icon-wrap">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round">
+            <rect x="5" y="2" width="14" height="20" rx="2.5"/><path d="M9 7h6M9 12h6M9 17h4"/>
+          </svg>
+        </div>
+        <div class="action-copy">
+          <span class="action-title" id="full-title">Full Scrolling Page</span>
+          <span class="action-desc" id="full-desc">Auto-scroll stitch & hide sticky headers • Alt+Shift+F</span>
+        </div>
+      </button>
+
+      <button class="action-card" id="btn-visible">
+        <div class="action-icon-wrap">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round">
+            <rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="12" cy="12" r="3"/>
+          </svg>
+        </div>
+        <div class="action-copy">
+          <span class="action-title" id="visible-title">Visible Area</span>
+          <span class="action-desc" id="visible-desc">Instant capture of current viewport • Alt+V</span>
+        </div>
+      </button>
+
+      <div class="split-grid">
+        <button class="action-card compact" id="btn-delay">
+          <div class="action-icon-wrap small">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round">
+              <circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5"/><path d="M9 2h6"/>
+            </svg>
+          </div>
+          <div class="action-copy">
+            <span class="action-title" id="delay-title">3s Delayed Shot</span>
+            <span class="action-desc" id="delay-desc">Dropdowns & tooltips</span>
+          </div>
+        </button>
+
+        <button class="action-card compact" id="btn-tabs-pdf">
+          <div class="action-icon-wrap small">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round">
+              <rect x="7" y="7" width="13" height="13" rx="2"/><path d="M4 15V6a2 2 0 0 1 2-2h9"/>
+            </svg>
+          </div>
+          <div class="action-copy">
+            <span class="action-title" id="tabs-title">All Open Tabs → PDF</span>
+            <span class="action-desc" id="tabs-desc">Merge into one PDF</span>
+          </div>
+        </button>
+      </div>
+    </main>
+
+    <!-- Bottom Footer -->
+    <footer class="popup-footer">
+      <button class="editor-btn" id="btn-editor">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round">
+          <path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>
+        </svg>
+        <span id="editor-btn-text">Open Editor & Offline History</span>
+      </button>
+
+      <div class="credits">
+        <span id="made-by-prefix">Made by</span>
+        <a href="https://imonz.ir" target="_blank" rel="noopener" class="brand-link" id="brand-link">iMonZ</a>
+      </div>
+    </footer>
+
+    <!-- Built-in Bilingual Guide Overlay -->
+    <div class="guide-modal" id="guide-modal" hidden>
+      <div class="guide-card">
+        <div class="guide-top">
+          <div>
+            <h2 id="guide-title">iShot Quick Guide</h2>
+            <p id="guide-subtitle">Everything you can do without leaving your browser</p>
+          </div>
+          <button class="guide-close-icon" id="guide-close-x" aria-label="Close">✕</button>
+        </div>
+
+        <div class="guide-list" id="guide-items-container"></div>
+
+        <div class="privacy-box">
+          <strong id="guide-privacy-title">100% Offline & Private</strong>
+          <p id="guide-privacy-desc">All screenshots and history stay strictly inside your browser's local storage.</p>
+        </div>
+
+        <button class="guide-done-btn" id="guide-done-btn">Got It</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="../utils/i18n.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

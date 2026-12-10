@@ -1,0 +1,8 @@
+/* Vazirmatn Font Stack — Local system fallback (bundle Vazirmatn-*.woff2 here if desired) */
+@font-face {
+  font-family: "Vazirmatn";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: local("Vazirmatn"), local("Vazir"), local("Segoe UI"), local("Tahoma");
+}

@@ -1,0 +1,64 @@
+{
+  "manifest_version": 3,
+  "name": "__MSG_extName__",
+  "short_name": "iShot",
+  "version": "1.3.1",
+  "description": "__MSG_extDescription__",
+  "default_locale": "en",
+  "author": "iMonZ",
+  "homepage_url": "https://imonz.ir",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_popup": "popup/popup.html",
+    "default_title": "iShot — Smart Screenshot & PDF",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png"
+    }
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage",
+    "downloads",
+    "tabs",
+    "clipboardWrite",
+    "unlimitedStorage",
+    "contextMenus"
+  ],
+  "commands": {
+    "capture-area": {
+      "suggested_key": {
+        "default": "Alt+S",
+        "mac": "Alt+S"
+      },
+      "description": "Select Area or Smart Element"
+    },
+    "capture-full": {
+      "suggested_key": {
+        "default": "Alt+Shift+F",
+        "mac": "Alt+Shift+F"
+      },
+      "description": "Capture Full Scrolling Page"
+    },
+    "capture-visible": {
+      "suggested_key": {
+        "default": "Alt+V",
+        "mac": "Alt+V"
+      },
+      "description": "Capture Visible Area"
+    }
+  },
+  "optional_host_permissions": [
+    "<all_urls>"
+  ]
+}
